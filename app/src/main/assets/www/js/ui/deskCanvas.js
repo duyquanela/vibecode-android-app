@@ -1,0 +1,607 @@
+// 2D Pixel Art 32-Bit "Dev Desk Evolution" + Real-Time Sky & Weather
+// + Tech Trio on Canvas: [AI Hover-Bot (Left)] — [Female Assistant Aria (Center)] — [Code Bot (Right)]
+window.VibeCode = window.VibeCode || {};
+
+window.VibeCode.DeskCanvas = (function () {
+  let canvas, ctx;
+  let time = 0;
+  let pulse = 0;
+  let aiPulse = 0;
+  let ariaCelebrate = 0;
+  let ariaMood = 'normal';
+  let ariaMoodTimer = 0;
+  let quoteTimer = 0;
+  let sparks = [];
+  let hearts = [];
+
+  // Virtual 320x104 click hitboxes for the Tech Trio
+  const AI_BOT_BOX = { x: 180, y: 20, w: 34, h: 52 };
+  const ARIA_BOX   = { x: 218, y: 16, w: 38, h: 62 };
+  const BOT_BOX    = { x: 262, y: 28, w: 36, h: 46 };
+
+  function pickBotQuote() {
+    const d = window.VibeCode.Data;
+    const isEn = window.VibeCode.State && window.VibeCode.State.data.lang === 'en';
+    const quotes = isEn ? (d.BOT_QUOTES_EN || d.BOT_QUOTES) : (d.BOT_QUOTES_VI || d.BOT_QUOTES);
+    return quotes.length ? quotes[Math.floor(Math.random() * quotes.length)] : 'print("money") 🚀';
+  }
+
+  function toVirtual(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * 320,
+      y: ((e.clientY - rect.top) / rect.height) * 104
+    };
+  }
+
+  function inBox(pt, box) {
+    return pt.x >= box.x && pt.x <= box.x + box.w && pt.y >= box.y && pt.y <= box.y + box.h;
+  }
+
+  function init() {
+    canvas = document.getElementById('deskCanvas');
+    if (!canvas) return;
+    ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    canvas.addEventListener('mousemove', (e) => {
+      const pt = toVirtual(e);
+      const hit = inBox(pt, AI_BOT_BOX) || inBox(pt, ARIA_BOX) || inBox(pt, BOT_BOX);
+      canvas.style.cursor = hit ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const pt = toVirtual(e);
+      if (inBox(pt, ARIA_BOX)) {
+        triggerCelebrate();
+        if (window.VibeCode.AssistantUI) window.VibeCode.AssistantUI.openPanel();
+      } else if (inBox(pt, AI_BOT_BOX)) {
+        aiPulse = 1.4;
+        if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
+        const el = document.getElementById('botBubble');
+        if (el) el.textContent = '✨ AI Hover-Bot online!';
+        if (window.VibeCode.BotsUI) window.VibeCode.BotsUI.openAiBotModal();
+      } else if (inBox(pt, BOT_BOX)) {
+        pulse = 1.2;
+        if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(true);
+        const el = document.getElementById('botBubble');
+        if (el) el.textContent = pickBotQuote();
+        if (window.VibeCode.BotsUI) window.VibeCode.BotsUI.openCodeBotModal();
+      }
+    });
+  }
+
+  function spawnAriaHearts(count) {
+    for (let i = 0; i < (count || 4); i++) {
+      hearts.push({
+        x: 228 + Math.random() * 18,
+        y: 28 + Math.random() * 10,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -16 - Math.random() * 14,
+        life: 1.25,
+        color: i % 2 === 0 ? '#f472b6' : '#c084fc'
+      });
+    }
+  }
+
+  function triggerAriaMood(mood, dur) {
+    ariaMood = mood || 'blush';
+    ariaMoodTimer = dur || 3.2;
+    ariaCelebrate = Math.max(ariaCelebrate, 1.2);
+    if (mood === 'blush' || mood === 'love') spawnAriaHearts(6);
+  }
+
+  function triggerTap(isCrit) {
+    pulse = 1;
+    aiPulse = Math.max(aiPulse, 0.6);
+    for (let i = 0; i < (isCrit ? 8 : 3); i++) {
+      sparks.push({
+        x: 92 + Math.random() * 48,
+        y: 66,
+        vx: (Math.random() - 0.5) * 45,
+        vy: -25 - Math.random() * 35,
+        life: 0.55,
+        color: isCrit ? '#f2cc60' : '#3fb950'
+      });
+    }
+    // Affection Lv.6+ perk: Aria shoots hearts & fireworks on every Crit!
+    if (isCrit && window.VibeCode.Progression && window.VibeCode.Progression.getAffectionInfo().lv >= 6) {
+      spawnAriaHearts(3);
+    }
+  }
+
+  function triggerCelebrate() {
+    ariaCelebrate = 1.8;
+    for (let i = 0; i < 18; i++) {
+      sparks.push({
+        x: 237 + (Math.random() - 0.5) * 26,
+        y: 40 + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 90,
+        vy: -30 - Math.random() * 55,
+        life: 0.9,
+        color: ['#facc15', '#38bdf8', '#e879f9', '#3fb950'][i % 4]
+      });
+    }
+  }
+
+  function px(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+  }
+
+  function getSkyPalette() {
+    const rt = window.VibeCode.Progression ? window.VibeCode.Progression.getRealTimeInfo() : { period: 'night' };
+    if (rt.period === 'morning') return { sky: '#38bdf8', skyLow: '#fde68a', sun: '#fef08a', isNight: false, wall: '#1b2436' };
+    if (rt.period === 'day')     return { sky: '#0284c7', skyLow: '#7dd3fc', sun: '#fde047', isNight: false, wall: '#192233' };
+    if (rt.period === 'sunset')  return { sky: '#6d28d9', skyLow: '#fb923c', sun: '#f97316', isNight: false, wall: '#1a182b' };
+    return { sky: '#080e21', skyLow: '#111a36', sun: '#fde68a', isNight: true, wall: '#121725' };
+  }
+
+  function drawSkyAndWall(tier) {
+    const pal = getSkyPalette();
+
+    if (tier === 0) {
+      px(0, 0, 320, 104, pal.wall);
+      px(12, 12, 54, 42, pal.sky);
+      px(12, 36, 54, 18, pal.skyLow);
+      if (pal.isNight) {
+        px(20, 18, 8, 8, pal.sun);
+        px(48, 20, 2, 2, '#ffffff');
+        px(56, 30, 2, 2, '#93c5fd');
+      } else {
+        px(20, 18, 10, 10, pal.sun);
+        const cx = 36 + Math.floor((time * 4) % 20);
+        px(cx, 24, 14, 4, 'rgba(255,255,255,0.75)');
+      }
+      px(10, 10, 58, 2, '#334155');
+      px(10, 54, 58, 2, '#334155');
+      px(38, 12, 2, 42, '#334155');
+    } else if (tier === 1) {
+      px(0, 0, 320, 104, pal.wall);
+      const hue = Math.floor((time * 45) % 360);
+      px(12, 18, 296, 3, `hsl(${hue}, 85%, 60%)`);
+      px(12, 21, 296, 6, `hsla(${hue}, 85%, 55%, 0.16)`);
+      px(12, 28, 44, 34, pal.sky);
+      px(12, 48, 44, 14, pal.skyLow);
+      px(18, 33, 7, 7, pal.sun);
+      px(11, 27, 46, 2, '#475569');
+      px(11, 62, 46, 2, '#475569');
+    } else if (tier === 2) {
+      px(0, 0, 320, 104, pal.wall);
+      px(10, 6, 300, 62, pal.sky);
+      px(10, 40, 300, 28, pal.skyLow);
+      px(22, 12, 10, 10, pal.sun);
+      const bldgs = [[14,28,22],[40,18,26],[70,32,20],[94,14,24],[124,24,26],[156,16,28],[190,26,24],[222,20,26],[254,28,22],[282,22,24]];
+      bldgs.forEach(([bx, by, bw], idx) => {
+        px(bx, by, bw, 68 - by, pal.isNight ? '#131d36' : '#1e293b');
+        for (let wy = by + 4; wy < 62; wy += 6) {
+          for (let wx = bx + 3; wx < bx + bw - 4; wx += 6) {
+            const lit = pal.isNight ? ((wx + wy + idx) % 3 !== 0) : ((wx + idx) % 4 === 0);
+            if (lit) px(wx, wy, 3, 3, (idx % 2 === 0) ? '#f6d365' : '#60a5fa');
+          }
+        }
+      });
+      px(10, 6, 300, 2, '#475569');
+      px(10, 66, 300, 2, '#475569');
+    } else {
+      px(0, 0, 320, 104, '#050814');
+      px(78, 4, 156, 12, pal.sky);
+      px(78, 12, 156, 4, pal.skyLow);
+      [10, 40, 292].forEach((rx, idx) => {
+        px(rx, 8, 22, 62, '#11182c');
+        px(rx + 2, 10, 18, 58, '#0b1020');
+        for (let y = 14; y < 62; y += 7) {
+          const blink = Math.sin(time * 5 + y + idx) > 0;
+          px(rx + 4, y, 4, 2, blink ? '#00ff88' : '#1e3a5f');
+          px(rx + 10, y, 7, 2, '#22d3ee');
+        }
+      });
+      const r = 16 + Math.sin(time * 3) * 2;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(118, 34, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Real-Time Weather Rain drops visible in window when raining!
+    const rt = window.VibeCode.Progression ? window.VibeCode.Progression.getRealTimeInfo() : null;
+    if (rt && rt.weather && rt.weather.id === 'rain') {
+      const winW = tier >= 2 ? 290 : 50;
+      const winX = tier >= 2 ? 14 : 14;
+      const winH = tier >= 2 ? 56 : 38;
+      for (let i = 0; i < (tier >= 2 ? 16 : 6); i++) {
+        const rx = winX + ((i * 23 + Math.floor(time * 24)) % winW);
+        const ry = 12 + ((i * 17 + Math.floor(time * 72)) % winH);
+        px(rx, ry, 1, 4, 'rgba(147, 197, 253, 0.72)');
+      }
+    }
+  }
+
+  function drawDeskAndGear(tier) {
+    const deskColor = tier === 0 ? '#5c3d2e' : tier === 1 ? '#263042' : tier === 2 ? '#2b241d' : '#131d33';
+    const deskEdge  = tier === 0 ? '#3d271c' : tier === 1 ? '#1a2230' : tier === 2 ? '#c59b43' : '#38bdf8';
+    px(14, 70, 292, 8, deskColor);
+    px(14, 70, 292, 2, deskEdge);
+    px(26, 78, 8, 26, '#1e293b');
+    px(286, 78, 8, 26, '#1e293b');
+
+    const screenGlow = pulse > 0.1 ? '#3fb950' : '#58a6ff';
+
+    if (tier === 0) {
+      // Cozy laptop + steaming noodles on the left side
+      px(86, 44, 58, 24, '#334155');
+      px(89, 47, 52, 18, '#09111f');
+      for (let i = 0; i < 4; i++) {
+        const w = 12 + ((i * 11 + Math.floor(time * 6)) % 30);
+        px(92, 50 + i * 4, w, 2, i % 2 === 0 ? screenGlow : '#a371f7');
+      }
+      px(80, 68, 70, 3, '#64748b');
+      px(52, 56, 14, 14, '#e11d48');
+      px(51, 55, 16, 3, '#f8fafc');
+      const st = Math.floor(time * 4) % 4;
+      px(56, 49 - st, 2, 4, 'rgba(255,255,255,0.45)');
+      px(61, 47 - ((st + 2) % 4), 2, 4, 'rgba(255,255,255,0.45)');
+    } else if (tier === 1) {
+      px(60, 34, 24, 34, '#1e293b');
+      px(63, 37, 18, 28, '#09111f');
+      px(90, 38, 62, 28, '#1e293b');
+      px(93, 41, 56, 22, '#09111f');
+      px(117, 66, 8, 4, '#475569');
+      for (let i = 0; i < 5; i++) {
+        px(66, 40 + i * 5, 9 + ((i * 5) % 7), 2, '#a371f7');
+        px(96, 44 + i * 4, 16 + ((i * 9 + Math.floor(time * 8)) % 32), 2, i % 2 ? screenGlow : '#38bdf8');
+      }
+      px(92, 72, 48, 4, '#0f172a');
+      px(94, 73, 44, 2, pulse > 0.1 ? '#facc15' : '#38bdf8');
+      px(158, 59, 9, 11, '#f59e0b');
+    } else {
+      px(60, 34, 98, 32, tier === 3 ? '#0ea5e9' : '#334155');
+      px(63, 37, 92, 26, '#050b16');
+      px(103, 66, 12, 4, tier === 3 ? '#38bdf8' : '#c59b43');
+      for (let i = 0; i < 5; i++) {
+        const w1 = 18 + ((i * 13 + Math.floor(time * 10)) % 36);
+        px(67, 40 + i * 4, w1, 2, i % 2 ? '#3fb950' : '#38bdf8');
+        px(122, 40 + i * 4, 10 + ((i * 7) % 20), 2, tier === 3 ? '#e879f9' : '#f6d365');
+      }
+      px(82, 72, 54, 4, '#0f172a');
+      px(84, 73, 50, 2, pulse > 0.1 ? '#00ff88' : '#a855f7');
+    }
+  }
+
+  // LEFT ROBOT: Cute Floating White "AI" Hover-Bot with customizable Energy Core!
+  function drawAiHoverBot() {
+    const hover = Math.sin(time * 3.8 + 1.2) * 3.2 - aiPulse * 4;
+    const x = 184;
+    const y = 30 + hover;
+    const colObj = window.VibeCode.BotsUI ? window.VibeCode.BotsUI.getAiColorObj() : { hex: '#38bdf8', hi: '#e0f2fe', ring: 'rgba(56,189,248,' };
+
+    // Glowing hover ring underneath on the desk
+    const ringGlow = 0.45 + Math.sin(time * 5) * 0.25;
+    px(x + 4, 67, 18, 2, `${colObj.ring}${ringGlow})`);
+    px(x + 7, 68, 12, 2, `${colObj.ring}${Math.min(1, ringGlow + 0.25)})`);
+
+    // Top antenna + glowing orb
+    px(x + 12, y - 5, 2, 5, '#cbd5e1');
+    px(x + 11, y - 7, 4, 3, aiPulse > 0.1 ? '#3fb950' : colObj.hex);
+
+    // Rounded glossy white head
+    px(x + 4, y, 18, 2, '#f8fafc');
+    px(x + 2, y + 2, 22, 13, '#f1f5f9');
+    px(x + 4, y + 15, 18, 2, '#cbd5e1');
+    px(x + 1, y + 6, 1, 5, '#334155');
+    px(x + 24, y + 6, 1, 5, '#334155');
+
+    // Dark rounded glass visor
+    px(x + 5, y + 4, 16, 9, '#090e1a');
+    px(x + 6, y + 3, 14, 11, '#090e1a');
+
+    // Glowing energy eyes
+    const eyeCol = aiPulse > 0.1 ? '#3fb950' : colObj.hex;
+    px(x + 7, y + 6, 4, 4, eyeCol);
+    px(x + 8, y + 7, 2, 2, colObj.hi);
+    px(x + 15, y + 6, 4, 4, eyeCol);
+    px(x + 16, y + 7, 2, 2, colObj.hi);
+
+    // Tapered floating white body + little hovering arms
+    px(x + 5, y + 18, 16, 10, '#f1f5f9');
+    px(x + 7, y + 28, 12, 4, '#dbeafe');
+    px(x + 9, y + 32, 8, 2, colObj.hex);
+    px(x + 2, y + 19, 2, 7, '#e2e8f0');
+    px(x + 22, y + 19, 2, 7, '#e2e8f0');
+
+    // Crisp pixel "AI" letters on chest tinted to core color
+    const aiText = colObj.id === 'cyan' ? '#2563eb' : colObj.hex;
+    px(x + 8, y + 21, 3, 1, aiText);
+    px(x + 7, y + 22, 1, 4, aiText);
+    px(x + 11, y + 22, 1, 4, aiText);
+    px(x + 8, y + 23, 3, 1, aiText);
+    px(x + 14, y + 21, 3, 1, aiText);
+    px(x + 15, y + 22, 1, 3, aiText);
+    px(x + 14, y + 25, 3, 1, aiText);
+  }
+
+  // CENTER: Personal 32-Bit Pixel Art Female Assistant (Aria) standing between both robots!
+  function drawAria() {
+    const Prog = window.VibeCode.Progression;
+    const s = window.VibeCode.State.data;
+    const a = s.assistant || {};
+    const eq = a.equipped || {};
+    const outfit = Prog ? Prog.getOutfit() : { hair: '#38bdf8', dress: '#1e3a8a', accent: '#22d3ee' };
+    const aTier = Prog ? Prog.getAssistantTier().tier : 1;
+    const readyUp = Prog ? Prog.canAscend() : false;
+    const hasHalo = Prog ? Prog.hasCompanionHalo() : false;
+    const sevEl = document.getElementById('sev1Banner');
+    const isSev1 = !!(sevEl && !sevEl.hidden);
+
+    const bob = Math.sin(time * 2.6) * 1.4 - (ariaCelebrate > 0 ? Math.abs(Math.sin(time * 14)) * 5 : 0);
+    const ax = 224;
+    const ay = 34 + bob;
+
+    // Companion Halo (+99% Founder / Lv.10 Affection Aura!)
+    if (hasHalo) {
+      const aGlow = 0.16 + Math.sin(time * 3.4) * 0.08;
+      ctx.fillStyle = `rgba(232, 121, 249, ${aGlow})`;
+      ctx.fillRect(Math.floor(ax - 3), Math.floor(ay - 3), 30, 42);
+      px(ax + 6, ay - 5, 12, 2, 'rgba(244, 114, 182, 0.85)');
+    }
+
+    if (aTier >= 7) {
+      const wingFlap = Math.sin(time * 4) * 2;
+      px(ax - 7, ay + 14 + wingFlap, 7, 12, 'rgba(56, 189, 248, 0.55)');
+      px(ax + 24, ay + 14 + wingFlap, 7, 12, 'rgba(56, 189, 248, 0.55)');
+      px(ax + 5, ay - 7, 14, 2, '#facc15');
+    }
+
+    if (readyUp) {
+      const glow = 0.35 + Math.sin(time * 6) * 0.25;
+      ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
+      ctx.fillRect(Math.floor(ax - 4), Math.floor(ay - 4), 32, 42);
+      const fy = ay - 13 + Math.sin(time * 5) * 2;
+      px(ax + 5, fy, 14, 9, '#facc15');
+      px(ax + 11, fy + 2, 2, 5, '#0b0e14');
+      px(ax + 9, fy + 3, 6, 2, '#0b0e14');
+    } else if (isSev1) {
+      // Red alert '!' during SEV-1 Production Outage
+      const fy = ay - 12 + Math.sin(time * 12) * 1.5;
+      px(ax + 9, fy, 6, 8, '#f85149');
+      px(ax + 11, fy + 1, 2, 4, '#ffffff');
+      px(ax + 11, fy + 6, 2, 1, '#ffffff');
+    }
+
+    // Back hair
+    px(ax + 2, ay + 2, 20, 22, outfit.hair);
+    px(ax + 4, ay, 16, 4, outfit.hair);
+
+    // Accessory 1: RGB Cat-Ear Headset
+    if (eq.cat_ears) {
+      const rgb = `hsl(${Math.floor((time * 110) % 360)}, 90%, 62%)`;
+      px(ax + 3, ay - 1, 18, 2, '#1e293b');
+      px(ax + 4, ay - 5, 4, 4, '#1e293b');
+      px(ax + 5, ay - 4, 2, 2, rgb);
+      px(ax + 16, ay - 5, 4, 4, '#1e293b');
+      px(ax + 17, ay - 4, 2, 2, rgb);
+    }
+
+    // Accessory 3: Tech Queen Golden Crown
+    if (eq.crown) {
+      px(ax + 6, ay - 4, 12, 4, '#facc15');
+      px(ax + 6, ay - 7, 3, 3, '#facc15');
+      px(ax + 11, ay - 8, 2, 4, '#fde047');
+      px(ax + 15, ay - 7, 3, 3, '#facc15');
+      px(ax + 11, ay - 3, 2, 2, '#ec4899');
+    }
+
+    // Face
+    px(ax + 5, ay + 5, 14, 12, '#fde4cf');
+    px(ax + 4, ay + 3, 16, 4, outfit.hair);
+    px(ax + 4, ay + 6, 2, 7, outfit.hair);
+    px(ax + 18, ay + 6, 2, 7, outfit.hair);
+
+    // Live Expressions (Blush/Love ^ ^ vs SEV-1 worried vs normal blinking)
+    const happyMood = ariaMoodTimer > 0 && (ariaMood === 'blush' || ariaMood === 'love');
+    const blinking = (Math.floor(time * 1.4) % 7 === 0) && (time % 0.7 < 0.12);
+    if (happyMood) {
+      // Happy curved ^ ^ eyes + rosy blush!
+      px(ax + 7, ay + 9, 3, 1, '#0f172a');
+      px(ax + 6, ay + 10, 1, 1, '#0f172a');
+      px(ax + 10, ay + 10, 1, 1, '#0f172a');
+      px(ax + 14, ay + 9, 3, 1, '#0f172a');
+      px(ax + 13, ay + 10, 1, 1, '#0f172a');
+      px(ax + 17, ay + 10, 1, 1, '#0f172a');
+      px(ax + 5, ay + 12, 4, 2, '#fb7185');
+      px(ax + 15, ay + 12, 4, 2, '#fb7185');
+    } else if (blinking) {
+      px(ax + 7, ay + 10, 3, 1, '#0f172a');
+      px(ax + 14, ay + 10, 3, 1, '#0f172a');
+      px(ax + 6, ay + 12, 2, 1, '#fda4af');
+      px(ax + 16, ay + 12, 2, 1, '#fda4af');
+    } else {
+      px(ax + 7, ay + 9, 3, 3, '#0f172a');
+      px(ax + 8, ay + 9, 1, 1, '#ffffff');
+      px(ax + 14, ay + 9, 3, 3, '#0f172a');
+      px(ax + 15, ay + 9, 1, 1, '#ffffff');
+      px(ax + 6, ay + 12, 2, 1, '#fda4af');
+      px(ax + 16, ay + 12, 2, 1, '#fda4af');
+    }
+
+    // Accessory 2: Cyber Blue-Light Glasses
+    if (eq.glasses) {
+      px(ax + 6, ay + 8, 5, 4, 'rgba(56, 189, 248, 0.35)');
+      px(ax + 13, ay + 8, 5, 4, 'rgba(56, 189, 248, 0.35)');
+      px(ax + 6, ay + 8, 5, 1, '#38bdf8');
+      px(ax + 13, ay + 8, 5, 1, '#38bdf8');
+      px(ax + 11, ay + 9, 2, 1, '#38bdf8');
+    }
+
+    // SEV-1 blue sweat drop
+    if (isSev1) {
+      px(ax + 17, ay + 6, 2, 3, '#38bdf8');
+    }
+
+    // Smile / Expression mouth
+    px(ax + 10, ay + 14, 4, isSev1 ? 2 : 1, isSev1 ? '#f85149' : '#be123c');
+
+    // Headset
+    px(ax + 19, ay + 8, 3, 5, aTier >= 5 ? '#facc15' : '#e2e8f0');
+    px(ax + 18, ay + 12, 4, 1, outfit.accent);
+
+    // Stylish Tech Blazer + Holographic Tablet (or warm tea when raining!)
+    px(ax + 5, ay + 18, 14, 16, outfit.dress);
+    px(ax + 9, ay + 18, 6, 6, '#f8fafc');
+    px(ax + 11, ay + 20, 2, 8, outfit.accent);
+    px(ax + 2, ay + 19, 3, 10, outfit.dress);
+    px(ax + 19, ay + 19, 3, 10, outfit.dress);
+
+    const rt = Prog ? Prog.getRealTimeInfo() : null;
+    if (rt && rt.weather && rt.weather.id === 'rain') {
+      // Cozy warm teacup during rain
+      px(ax, ay + 24, 5, 5, '#f59e0b');
+      px(ax + 2, ay + 21 - (Math.floor(time * 3) % 3), 1, 2, 'rgba(255,255,255,0.65)');
+    } else {
+      px(ax - 1, ay + 23, 7, 6, '#0f172a');
+      px(ax, ay + 24, 5, 4, pulse > 0.1 ? '#3fb950' : outfit.accent);
+    }
+
+    px(ax + 7, ay + 34, 4, 4, '#1e293b');
+    px(ax + 13, ay + 34, 4, 4, '#1e293b');
+  }
+
+  // RIGHT ROBOT: Classic Pixel Code Bot with Unlockable 32-Bit Accessories!
+  function drawCodeBot(tier) {
+    const bx = 266;
+    const by = 40 + Math.sin(time * 3.2) * 3.5 - pulse * 5;
+    const acc = (window.VibeCode.State.data.bots && window.VibeCode.State.data.bots.codeAcc) || 'none';
+
+    if (acc === 'wizard') {
+      // Dev Wizard Hat
+      px(bx + 1, by - 4, 24, 3, '#6d28d9');
+      px(bx + 5, by - 10, 16, 6, '#7c3aed');
+      px(bx + 9, by - 14, 8, 4, '#8b5cf6');
+      px(bx + 5, by - 5, 16, 2, '#facc15');
+    } else if (acc === 'headphones') {
+      // RGB Gaming Headset band
+      const rgb = `hsl(${Math.floor((time * 70) % 360)}, 90%, 60%)`;
+      px(bx + 3, by - 4, 20, 2, '#1e293b');
+      px(bx - 2, by + 3, 3, 10, '#1e293b');
+      px(bx - 2, by + 5, 2, 6, rgb);
+      px(bx + 25, by + 3, 3, 10, '#1e293b');
+      px(bx + 26, by + 5, 2, 6, rgb);
+    } else if (tier >= 3) {
+      px(bx + 7, by - 6, 14, 4, '#facc15');
+      px(bx + 7, by - 8, 3, 3, '#facc15');
+      px(bx + 13, by - 9, 3, 4, '#facc15');
+      px(bx + 18, by - 8, 3, 3, '#facc15');
+    }
+
+    px(bx, by, 26, 21, '#e2e8f0');
+    px(bx + 2, by - 2, 22, 2, '#e2e8f0');
+    px(bx + 2, by + 21, 22, 2, '#cbd5e1');
+    px(bx + 4, by + 3, 18, 11, '#0f172a');
+
+    if (acc === 'shades') {
+      // Cool Pixel Shades
+      px(bx + 5, by + 6, 7, 4, '#020617');
+      px(bx + 14, by + 6, 7, 4, '#020617');
+      px(bx + 12, by + 7, 2, 2, '#facc15');
+      px(bx + 6, by + 7, 2, 1, '#38bdf8');
+      px(bx + 15, by + 7, 2, 1, '#38bdf8');
+      px(bx + 10, by + 11, 6, 2, '#3fb950');
+    } else {
+      const eyeCol = pulse > 0.1 ? '#3fb950' : '#38bdf8';
+      px(bx + 7, by + 6, 4, 4, eyeCol);
+      px(bx + 15, by + 6, 4, 4, eyeCol);
+      px(bx + 10, by + 11, 6, 2, eyeCol);
+    }
+
+    px(bx + 5, by + 16, 3, 3, '#22c55e');
+    px(bx + 10, by + 16, 3, 3, '#94a3b8');
+    px(bx + 15, by + 16, 3, 3, '#94a3b8');
+    px(bx + 6, by + 23, 5, 5, '#94a3b8');
+    px(bx + 15, by + 23, 5, 5, '#94a3b8');
+  }
+
+  function render(dt) {
+    if (!ctx) return;
+    if (window.VibeCode.State.data.deskCollapsed) return;
+
+    time += dt;
+    pulse = Math.max(0, pulse - dt * 5);
+    aiPulse = Math.max(0, aiPulse - dt * 4);
+    ariaCelebrate = Math.max(0, ariaCelebrate - dt);
+    if (ariaMoodTimer > 0) {
+      ariaMoodTimer = Math.max(0, ariaMoodTimer - dt);
+      if (ariaMoodTimer <= 0) ariaMood = 'normal';
+    }
+
+    const rank = window.VibeCode.Economy.getCurrentRank();
+    const tier = rank.deskTier || 0;
+
+    ctx.clearRect(0, 0, 320, 104);
+    drawSkyAndWall(tier);
+    drawDeskAndGear(tier);
+    drawAiHoverBot();
+    drawAria();
+    drawCodeBot(tier);
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 90 * dt;
+      sp.life -= dt;
+      if (sp.life <= 0) sparks.splice(i, 1);
+      else px(sp.x, sp.y, 3, 3, sp.color);
+    }
+
+    // Floating pixel hearts from Aria!
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      const ht = hearts[i];
+      ht.x += ht.vx * dt;
+      ht.y += ht.vy * dt;
+      ht.life -= dt;
+      if (ht.life <= 0) {
+        hearts.splice(i, 1);
+      } else {
+        px(ht.x, ht.y, 2, 2, ht.color);
+        px(ht.x + 3, ht.y, 2, 2, ht.color);
+        px(ht.x, ht.y + 1, 5, 2, ht.color);
+        px(ht.x + 1, ht.y + 3, 3, 1, ht.color);
+        px(ht.x + 2, ht.y + 4, 1, 1, ht.color);
+      }
+    }
+
+    quoteTimer += dt;
+    if (quoteTimer >= 9) {
+      quoteTimer = 0;
+      const el = document.getElementById('botBubble');
+      if (el) {
+        const ready = window.VibeCode.Progression && window.VibeCode.Progression.canAscend();
+        if (ready) {
+          const aName = (window.VibeCode.State.data.assistant && window.VibeCode.State.data.assistant.name) || 'Aria';
+          el.textContent = window.VibeCode.State.data.lang === 'en'
+            ? `⚡ Click ${aName} to Ascend!`
+            : `⚡ Bấm ${aName} để Chuyển Cấp!`;
+        } else {
+          el.textContent = pickBotQuote();
+        }
+      }
+    }
+  }
+
+  function refreshQuote() {
+    const el = document.getElementById('botBubble');
+    if (!el) return;
+    const ready = window.VibeCode.Progression && window.VibeCode.Progression.canAscend();
+    if (ready) {
+      const aName = (window.VibeCode.State.data.assistant && window.VibeCode.State.data.assistant.name) || 'Aria';
+      el.textContent = window.VibeCode.State.data.lang === 'en'
+        ? `⚡ Click ${aName} to Ascend!`
+        : `⚡ Bấm ${aName} để Chuyển Cấp!`;
+    } else {
+      el.textContent = pickBotQuote();
+    }
+  }
+
+  return { init, triggerTap, triggerCelebrate, triggerAriaMood, refreshQuote, render };
+})();

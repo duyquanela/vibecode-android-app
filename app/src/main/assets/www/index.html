@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="github-dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VibeCode">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <title>VibeCode Empire — Coding Idle Tycoon</title>
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="top-hud">
+      <div class="hud-row hud-row-top">
+        <div class="rank-pill" id="rankBadge" data-i18n-title="rankTitle" title="Cấp bậc hiện tại">
+          <span class="rank-icon">🤖</span>
+          <span class="rank-name" id="rankName">UNPAID INTERN</span>
+        </div>
+        <div class="hud-currencies">
+          <div class="curr-chip" title="Commits">
+            <span class="curr-sym sym-commit">₡</span>
+            <span id="hudCommits">0</span>
+          </div>
+          <div class="curr-chip" title="Tech Coins (Prestige)">
+            <span class="curr-sym sym-coin">🪙</span>
+            <span id="hudCoins">0</span>
+          </div>
+          <div class="curr-chip" title="Streak">
+            <span class="curr-sym">🔥</span>
+            <span id="hudStreak">1</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <span class="rt-clock" id="hudClock" data-i18n-title="clockTitle" title="Thời gian thực">🌙 00:00:00</span>
+          <button id="btnPomodoro" class="icon-btn" data-i18n-title="pomodoroTitle" title="Chế độ Pomodoro Focus (25p làm việc / 5p nghỉ)">🍅</button>
+          <button id="btnChill" class="icon-btn" data-i18n-title="chillTitle" title="Âm thanh Lo-Fi & Mưa">🎧</button>
+          <button id="btnLang" class="icon-btn" title="VI / EN">VI</button>
+          <button id="btnSound" class="icon-btn" data-i18n-title="soundTitle" title="Âm thanh">🔊</button>
+        </div>
+      </div>
+
+      <div class="hud-hero">
+        <div class="hero-label">// PROJECT_STATUS: <span id="hudSprintTag">sprint-1</span></div>
+        <div class="hero-lines" id="hudLines">0</div>
+        <div class="hero-rates">
+          <span class="rate-chip"><span class="rate-ico">👆</span> <strong id="hudTapRate">1</strong> <small>TAP</small></span>
+          <span class="rate-sep">|</span>
+          <span class="rate-chip"><span class="rate-ico">⚙️</span> <strong id="hudAutoRate">0/s</strong> <small>AUTO</small></span>
+        </div>
+        <div class="hero-sys" id="hudSysLine">[SYS]: Prestige +0% • Crit 5% • Taps: 0</div>
+        <!-- Infinite Level EXP Bar (click to open Aria Ascension Panel) -->
+        <div class="hud-exp-wrap" id="hudExpWrap" data-i18n-title="expTitle" title="Bấm để mở Nữ Trợ Lý & Chuyển Cấp">
+          <div class="hud-exp-meta">
+            <span id="hudLvTag">Lv.1 / 10</span>
+            <span id="hudExpText">EXP: 0 / 120</span>
+          </div>
+          <div class="hud-exp-bar"><div class="hud-exp-fill" id="hudExpFill"></div></div>
+        </div>
+        <!-- Pomodoro Focus Live Strip -->
+        <div class="pomodoro-bar" id="pomodoroBar" hidden></div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT / PRIMARY PANEL: CODE EDITOR + DESK + LOGS -->
+      <section id="tab-code" class="tab-panel active">
+        <!-- Pixel Art 32-bit Dev Desk Evolution -->
+        <div class="desk-card" id="deskCard">
+          <div class="desk-header">
+            <span class="desk-title">🖥️ <span data-i18n="deskTitle">GÓC LÀM VIỆC 32-BIT</span> • <em id="deskTierLabel">Góc Thực Tập</em></span>
+            <div class="desk-controls">
+              <button id="btnBotsDesk" class="mini-btn" style="width:auto;padding:0 6px;font-size:10px;font-weight:700" data-i18n-title="botsTitle" title="Nâng cấp AI Hover-Bot & Code Bot">🤖 Bots</button>
+              <button id="btnAriaDesk" class="aria-desk-btn" data-i18n-title="ariaTitle" title="Mở Nữ Trợ Lý & Chuyển Cấp">👩‍💼 Aria</button>
+              <select id="langSelect" class="lang-select" data-i18n-title="editorLangTitle" data-i18n-aria="editorLangTitle" aria-label="Ngôn ngữ Code Editor" title="Ngôn ngữ Code Editor">
+                <option value="javascript">JavaScript</option>
+                <option value="python">Python</option>
+                <option value="html">HTML/CSS</option>
+                <option value="typescript">TypeScript</option>
+                <option value="sql">SQL</option>
+                <option value="rust">AI Kernel</option>
+              </select>
+              <button id="btnToggleDesk" class="mini-btn" data-i18n-title="toggleDeskTitle" title="Thu gọn / Mở rộng">▾</button>
+            </div>
+          </div>
+          <div class="desk-canvas-wrap" id="deskCanvasWrap">
+            <canvas id="deskCanvas" width="320" height="104"></canvas>
+            <div class="bot-bubble" id="botBubble">print("money") 🚀</div>
+          </div>
+        </div>
+
+        <!-- Live Syntax-Highlighted Code Editor -->
+        <div class="editor-box" id="editorBox">
+          <div class="editor-bar">
+            <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+            <span class="editor-file" id="editorFilename">src/main.js</span>
+            <button id="btnEditCustom" class="ed-mini-btn" type="button" hidden data-i18n-title="editCustomTitle" title="Chỉnh sửa file code của riêng bạn">✏️</button>
+            <span class="editor-stats" id="editorStats" hidden>0 WPM • 100%</span>
+            <button id="btnRunCode" class="ed-run-btn" type="button" hidden data-i18n-title="runCodeTitle" title="Chạy thử file code">▶ Run</button>
+            <button id="btnTypingMode" class="ed-mode-btn" type="button" data-i18n-title="typingModeTitle" title="Chuyển chế độ Gõ Vibe / Gõ Code Thật">⚡ Vibe</button>
+          </div>
+          <div class="editor-body" id="editorBody">
+            <pre class="code-output" id="codeOutput"></pre>
+          </div>
+          <div class="editor-console" id="editorConsole" hidden></div>
+          <div id="floatLayer" class="float-layer"></div>
+        </div>
+
+        <!-- Dev Events Action Bar, Tech Debt Meter & SEV-1 Emergency Banner -->
+        <div class="dev-event-bar" id="devEventBar"></div>
+        <div class="tech-debt-bar" id="techDebtBox" hidden></div>
+        <div class="special-buff-tag" id="specialBuffTag" hidden></div>
+        <div class="sev1-banner" id="sev1Banner" hidden></div>
+
+        <!-- Big Tactile WRITE_CODE() Button -->
+        <button id="btnWriteCode" class="write-btn" type="button">
+          <span class="write-icon">&gt;_</span>
+          <span class="write-text">WRITE_CODE()</span>
+          <span class="write-badge" id="writeBtnGain">+1</span>
+        </button>
+
+        <!-- Live System Log Console (Read Between The Logs & Click Bugs!) -->
+        <div class="logs-box" id="logsBox">
+          <div class="logs-header">
+            <span>📟 <span data-i18n="logsTitle">SYSTEM LOGS</span></span>
+            <span class="logs-sub" id="bugCounter">🐛 <span data-i18n="bugsFixed">Đã sửa</span>: 0</span>
+          </div>
+          <div class="logs-feed" id="logsFeed"></div>
+        </div>
+
+        <!-- Backlog Strip -->
+        <div class="section-block" id="backlogSection">
+          <div class="section-head">
+            <span>🧰 <span data-i18n="backlogTitle">BACKLOG TICKETS</span></span>
+            <span class="section-meta" id="backlogDoneCount">0 shipped</span>
+          </div>
+          <div class="backlog-strip" id="backlogStrip"></div>
+        </div>
+
+        <!-- Active Boosts -->
+        <div class="section-block" id="boostsSection">
+          <div class="section-head">
+            <span>⚡ <span data-i18n="boostsTitle">BOOSTS</span></span>
+            <span class="section-meta" id="activeBoostStatus"></span>
+          </div>
+          <div class="boosts-list" id="boostsList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SHOP (TAP / AUTO / VIBESYSTEMS PREVIEW) -->
+      <section id="tab-shop" class="tab-panel">
+        <div class="panel-header">
+          <h2 data-i18n="shopTitle">UPGRADE SHOP</h2>
+          <div class="buy-mode-group" id="buyModeGroup">
+            <button class="mode-btn active" data-mode="1">x1</button>
+            <button class="mode-btn" data-mode="10">x10</button>
+            <button class="mode-btn" data-mode="100">x100</button>
+            <button class="mode-btn" data-mode="max">MAX</button>
+          </div>
+        </div>
+        <div class="subtabs subtabs-4" id="shopSubtabs">
+          <button class="subtab active" data-sub="tap">⌨️ Tap</button>
+          <button class="subtab" data-sub="auto">🖥️ Auto</button>
+          <button class="subtab" data-sub="vibe">♾️ VibeSys</button>
+          <button class="subtab" data-sub="boosts">⚡ Boosts</button>
+        </div>
+        <div id="shopList" class="cards-list"></div>
+      </section>
+
+      <!-- TAB 3: MERGE (GITHUB PULL REQUEST PRESTIGE) -->
+      <section id="tab-merge" class="tab-panel">
+        <div class="pr-container" id="mergeView"></div>
+      </section>
+
+      <!-- TAB 4: LEARN / TECH STACK (PREVIEW & QUICK PROGRESS) -->
+      <section id="tab-learn" class="tab-panel">
+        <div class="panel-header">
+          <h2>🎓 <span data-i18n="learnTitle">CAREER &amp; TECH STACK</span></h2>
+        </div>
+        <div id="learnView" class="cards-list"></div>
+      </section>
+
+      <!-- TAB 5: MORE (RANKS, STATS, STYLE THEMES, SETTINGS) -->
+      <section id="tab-more" class="tab-panel">
+        <div class="panel-header">
+          <h2>⚙️ <span data-i18n="moreTitle">HỒ SƠ &amp; CÀI ĐẶT</span></h2>
+        </div>
+        <div id="moreView" class="more-stack"></div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION BAR -->
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-btn active" data-tab="code">
+        <span class="nav-ico">&lt;/&gt;</span>
+        <span class="nav-lbl" data-i18n="navCode">Code</span>
+      </button>
+      <button class="nav-btn" data-tab="shop">
+        <span class="nav-ico">🛒</span>
+        <span class="nav-lbl" data-i18n="navShop">Shop</span>
+        <span class="nav-dot" id="shopDot" hidden></span>
+      </button>
+      <button class="nav-btn" data-tab="merge">
+        <span class="nav-ico">⑂</span>
+        <span class="nav-lbl" data-i18n="navMerge">Merge</span>
+        <span class="nav-dot" id="mergeDot" hidden></span>
+      </button>
+      <button class="nav-btn" data-tab="learn">
+        <span class="nav-ico">🎓</span>
+        <span class="nav-lbl" data-i18n="navLearn">Learn</span>
+      </button>
+      <button class="nav-btn" data-tab="more">
+        <span class="nav-ico">•••</span>
+        <span class="nav-lbl" data-i18n="navMore">More</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- FLOATING MINI-CHAT WITH ASSISTANT ARIA + MICROPHONE -->
+  <button id="btnChatFab" class="chat-fab" data-i18n-title="chatFabTitle" title="Chat & Micro với Trợ Lý">💬</button>
+  <div id="ariaChatDrawer" class="chat-drawer" hidden>
+    <div class="chat-drawer-head">
+      <strong id="ariaChatTitle">👩‍💼 Aria</strong>
+      <div class="chat-mode-switch" id="chatModeSwitch">
+        <button class="cm-btn active" data-cmode="work">🏢 Việc</button>
+        <button class="cm-btn" data-cmode="private">🔒 Riêng tư</button>
+      </div>
+      <div style="display:flex;gap:4px">
+        <button id="btnAriaVoice" class="mini-btn" data-i18n-title="voiceTitle" title="Bật/tắt giọng nói TTS">🔇</button>
+        <button id="btnCloseChat" class="mini-btn" data-i18n-title="closeTitle" title="Đóng">✕</button>
+      </div>
+    </div>
+    <div id="privateSubBar" class="private-subbar" hidden>
+      <span id="ariaAffectionTag">💗 Thân thiết Lv.1 (10%)</span>
+      <button id="btnClearPrivate" class="mini-btn" data-i18n-title="clearPrivateTitle" title="Xóa lịch sử nói chuyện riêng">🗑️</button>
+    </div>
+    <div id="ariaChatFeed" class="chat-feed"></div>
+    <div id="ariaQuickChips" class="chat-chips"></div>
+    <div class="chat-input-row">
+      <button id="btnAriaMic" class="mic-btn" data-i18n-title="micTitle" title="Nói qua Micro (Web Speech API)">🎙️</button>
+      <input id="ariaChatInput" class="chat-input" type="text" placeholder="Nói hoặc nhắn với Aria..."/>
+      <button id="btnAriaSend" class="send-btn">➤</button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- OFFLINE / MODAL OVERLAY -->
+  <div id="modalOverlay" class="modal-overlay" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle">Thông báo</h3>
+        <button id="modalClose" class="icon-btn">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS (Ordered by dependency, 100% file:// safe) -->
+  <script defer src="js/core/bignum.js"></script>
+  <script defer src="js/core/i18n.js"></script>
+  <script defer src="js/core/state.js"></script>
+  <script defer src="js/core/storage.js"></script>
+  <script defer src="js/core/aiBridge.js"></script>
+
+  <script defer src="js/data/codeSnippets.js"></script>
+  <script defer src="js/data/upgrades.js"></script>
+  <script defer src="js/data/vibeSystems.js"></script>
+  <script defer src="js/data/courses.js"></script>
+  <script defer src="js/data/devEvents.js"></script>
+
+  <script defer src="js/engine/progression.js"></script>
+  <script defer src="js/engine/economy.js"></script>
+  <script defer src="js/engine/prestige.js"></script>
+  <script defer src="js/engine/loop.js"></script>
+
+  <script defer src="js/ui/audio.js"></script>
+  <script defer src="js/ui/deskCanvas.js"></script>
+  <script defer src="js/ui/editor.js"></script>
+  <script defer src="js/ui/logs.js"></script>
+  <script defer src="js/ui/eventsUi.js"></script>
+  <script defer src="js/ui/assistantUi.js"></script>
+  <script defer src="js/ui/botsUi.js"></script>
+  <script defer src="js/ui/learnView.js"></script>
+  <script defer src="js/ui/roadmapView.js"></script>
+  <script defer src="js/ui/pomodoroUi.js"></script>
+  <script defer src="js/ui/views.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

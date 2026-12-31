@@ -338,7 +338,7 @@ window.VibeCode.DeskCanvas = (function () {
     const ax = 224;
     const ay = 34 + bob;
 
-    // Companion Halo (+99% Founder / Lv.10 Affection Aura!)
+    // Companion Halo (+100% Founder / Lv.10 Affection Aura!)
     if (hasHalo) {
       const aGlow = 0.16 + Math.sin(time * 3.4) * 0.08;
       ctx.fillStyle = `rgba(232, 121, 249, ${aGlow})`;
@@ -346,7 +346,56 @@ window.VibeCode.DeskCanvas = (function () {
       px(ax + 6, ay - 5, 12, 2, 'rgba(244, 114, 182, 0.85)');
     }
 
-    if (aTier >= 7) {
+    // Tier 10 (Lv.300+): Cosmic Galaxy Aura + Twinkling Starfield + Prism Ring!
+    if (aTier >= 10) {
+      const prismHue = Math.floor((time * 65) % 360);
+      ctx.fillStyle = `hsla(${prismHue}, 90%, 65%, 0.14)`;
+      ctx.fillRect(Math.floor(ax - 12), Math.floor(ay - 10), 48, 54);
+      // Twinkling galaxy stars around the Trio
+      for (let i = 0; i < 6; i++) {
+        const ang = time * 1.4 + i * 1.05;
+        const sx = ax + 12 + Math.cos(ang) * 26;
+        const sy = ay + 16 + Math.sin(ang) * 18;
+        const col = i % 2 === 0 ? '#fde047' : `hsl(${(prismHue + i * 50) % 360}, 95%, 72%)`;
+        px(sx, sy, 2, 2, col);
+      }
+      // Prism base ring
+      px(ax - 2, ay + 38, 28, 2, `hsla(${prismHue}, 95%, 70%, 0.75)`);
+    }
+
+    // Tier 8+ (Lv.200+): Orbiting Data Satellites + Trio Energy Sync Beams!
+    if (aTier >= 8) {
+      const beamAlpha = 0.25 + Math.sin(time * 5) * 0.15;
+      ctx.fillStyle = `rgba(56, 189, 248, ${beamAlpha})`;
+      ctx.fillRect(Math.floor(ax - 22), Math.floor(ay + 22), 20, 2); // Link to AI Hover-Bot
+      ctx.fillStyle = `rgba(232, 121, 249, ${beamAlpha})`;
+      ctx.fillRect(Math.floor(ax + 26), Math.floor(ay + 22), 18, 2); // Link to Code Bot
+
+      const orbX1 = ax + 12 + Math.cos(time * 2.8) * 19;
+      const orbY1 = ay + 14 + Math.sin(time * 2.8) * 8;
+      const orbX2 = ax + 12 + Math.cos(time * 2.8 + Math.PI) * 19;
+      const orbY2 = ay + 14 + Math.sin(time * 2.8 + Math.PI) * 8;
+      px(orbX1, orbY1, 3, 3, '#38bdf8');
+      px(orbX1 + 1, orbY1 + 1, 1, 1, '#ffffff');
+      px(orbX2, orbY2, 3, 3, '#e879f9');
+      px(orbX2 + 1, orbY2 + 1, 1, 1, '#ffffff');
+    }
+
+    // Tier 9+ (Lv.250+): 4-Layer Multiverse Wings + Floating Holographic Crown!
+    if (aTier >= 9) {
+      const wf1 = Math.sin(time * 4.2) * 2.5;
+      const wf2 = Math.cos(time * 4.2) * 2;
+      // Outer violet-magenta wings
+      px(ax - 12, ay + 10 + wf1, 12, 14, 'rgba(192, 132, 252, 0.55)');
+      px(ax + 24, ay + 10 + wf1, 12, 14, 'rgba(192, 132, 252, 0.55)');
+      // Inner cyan-gold wings
+      px(ax - 8, ay + 16 + wf2, 8, 10, 'rgba(56, 189, 248, 0.72)');
+      px(ax + 24, ay + 16 + wf2, 8, 10, 'rgba(56, 189, 248, 0.72)');
+      // Floating holographic diamond crown
+      const cy = ay - 10 + Math.sin(time * 3.8) * 1.5;
+      px(ax + 9, cy, 6, 2, '#facc15');
+      px(ax + 11, cy - 2, 2, 2, '#38bdf8');
+    } else if (aTier >= 7) {
       const wingFlap = Math.sin(time * 4) * 2;
       px(ax - 7, ay + 14 + wingFlap, 7, 12, 'rgba(56, 189, 248, 0.55)');
       px(ax + 24, ay + 14 + wingFlap, 7, 12, 'rgba(56, 189, 248, 0.55)');

@@ -119,11 +119,20 @@ window.VibeCode.Storage = (function () {
         a.affection || 10,
         a.nickname || '',
         Array.isArray(a.likes) ? a.likes : [],
-        (a.autoShip ? 1 : 0) | (a.autoFixBug ? 2 : 0) | (a.autoUpgrade ? 4 : 0) | (a.autoVibe ? 8 : 0),
+        (a.autoShip ? 1 : 0) |
+        (a.autoFixBug ? 2 : 0) |
+        (a.autoUpgrade ? 4 : 0) |
+        (a.autoVibe ? 8 : 0) |
+        (a.autoVibePrompt ? 16 : 0) |
+        (a.autoCoffee ? 32 : 0) |
+        (a.autoRefactor ? 64 : 0) |
+        (a.autoSev1 ? 128 : 0) |
+        (a.autoAscend ? 256 : 0),
         Object.keys(a.accessories || {}),
         Object.keys(a.equipped || {}).filter(k => a.equipped[k])
       ],
-      bt: s.bots ? [s.bots.aiLv || 0, s.bots.aiColor || 'cyan', s.bots.codeLv || 0, s.bots.codeAcc || 'none'] : [0, 'cyan', 0, 'none']
+      bt: s.bots ? [s.bots.aiLv || 0, s.bots.aiColor || 'cyan', s.bots.codeLv || 0, s.bots.codeAcc || 'none'] : [0, 'cyan', 0, 'none'],
+      vk: s.stocks ? [s.stocks.holdings || {}, Math.round(s.stocks.realizedProfit || 0), s.stocks.tradesCount || 0, s.stocks.dividendsEarned || 0] : [{}, 0, 0, 0]
     };
   }
 
@@ -209,6 +218,11 @@ window.VibeCode.Storage = (function () {
         autoFixBug: !!(flags & 2),
         autoUpgrade: !!(flags & 4),
         autoVibe: !!(flags & 8),
+        autoVibePrompt: !!(flags & 16),
+        autoCoffee: !!(flags & 32),
+        autoRefactor: !!(flags & 64),
+        autoSev1: !!(flags & 128),
+        autoAscend: !!(flags & 256),
         coffeeCd: 0,
         coffeeBuffTimer: 0,
         coffeeBuffMult: 2
@@ -218,6 +232,12 @@ window.VibeCode.Storage = (function () {
         aiColor: bt[1] || 'cyan',
         codeLv: Number(bt[2]) || 0,
         codeAcc: bt[3] || 'none'
+      },
+      stocks: {
+        holdings: (Array.isArray(p.vk) && p.vk[0] && typeof p.vk[0] === 'object') ? p.vk[0] : {},
+        realizedProfit: (Array.isArray(p.vk) && Number(p.vk[1])) || 0,
+        tradesCount: (Array.isArray(p.vk) && Number(p.vk[2])) || 0,
+        dividendsEarned: (Array.isArray(p.vk) && Number(p.vk[3])) || 0
       }
     };
   }

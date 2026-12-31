@@ -7,6 +7,10 @@ window.VibeCode.AssistantUI = (function () {
   let recognition = null;
   let isListening = false;
   const workHistory = [];
+  let privateRamHistory = [];
+  let vaultLoaded = false;
+
+  function Vault() { return window.VibeCode.PrivateVault; }
 
   const WORK_CHIPS = {
     vi: [
@@ -95,8 +99,7 @@ window.VibeCode.AssistantUI = (function () {
 
   function getActiveHistory() {
     if (chatMode === 'private') {
-      if (!Array.isArray(S().assistant.privateHistory)) S().assistant.privateHistory = [];
-      return S().assistant.privateHistory;
+      return privateRamHistory;
     }
     return workHistory;
   }
@@ -112,13 +115,37 @@ window.VibeCode.AssistantUI = (function () {
     const bar = document.getElementById('privateSubBar');
     const tag = document.getElementById('ariaAffectionTag');
     const drawer = document.getElementById('ariaChatDrawer');
-    if (bar) bar.hidden = chatMode !== 'private';
-    if (drawer) drawer.classList.toggle('private-mode', chatMode === 'private');
+    const lockOv = document.getElementById('privateLockOverlay');
+    const feed = document.getElementById('ariaChatFeed');
+    const chips = document.getElementById('ariaQuickChips');
+    const inpRow = document.querySelector('#ariaChatDrawer .chat-input-row');
+    const incBtn = document.getElementById('btnToggleIncognito');
+    const pinBtn = document.getElementById('btnPinSettings');
+
+    const inPriv = chatMode === 'private';
+    const locked = inPriv && Vault() && Vault().isLocked();
+
+    if (bar) bar.hidden = !inPriv;
+    if (drawer) drawer.classList.toggle('private-mode', inPriv);
+    if (lockOv) lockOv.hidden = !locked;
+    if (feed) feed.style.display = locked ? 'none' : '';
+    if (chips) chips.style.display = locked ? 'none' : '';
+    if (inpRow) inpRow.style.display = locked ? 'none' : '';
+
+    if (incBtn && Vault()) {
+      const incOn = Vault().isIncognito();
+      incBtn.textContent = incOn ? (isEn() ? '💨 Ephemeral ON' : '💨 Ẩn danh ON') : '💨';
+      incBtn.classList.toggle('vault-on', incOn);
+    }
+    if (pinBtn && Vault()) {
+      pinBtn.classList.toggle('vault-on', Vault().hasPin());
+    }
     if (tag) {
       const aff = (S().assistant && S().assistant.affection) || 10;
       const lv = Math.floor(aff / 25) + 1;
       const pct = Math.min(100, Math.round(((aff % 25) / 25) * 100));
-      tag.textContent = isEn() ? `💗 Affection Lv.${lv} (${pct}%)` : `💗 Thân thiết Lv.${lv} (${pct}%)`;
+      const lockBadge = (Vault() && Vault().hasPin()) ? ' 🔐' : '';
+      tag.textContent = isEn() ? `💗 Affection Lv.${lv} (${pct}%)${lockBadge}` : `💗 Thân thiết Lv.${lv} (${pct}%)${lockBadge}`;
     }
   }
 
@@ -171,7 +198,9 @@ window.VibeCode.AssistantUI = (function () {
     const list = getActiveHistory();
     list.push({ sender, text, ts: rt.clock });
     if (list.length > 35) list.shift();
-    if (chatMode === 'private') window.VibeCode.Storage.save();
+    if (chatMode === 'private' && Vault() && !Vault().isLocked()) {
+      Vault().saveEncryptedMessages(privateRamHistory);
+    }
     renderChatMessages();
     if (sender === 'aria') speakText(text);
   }
@@ -382,12 +411,12 @@ window.VibeCode.AssistantUI = (function () {
         if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
         Views().renderAll();
         pushChat('aria', isEn()
-          ? `🌟 Special gift granted for our Founding Player! Activated ✨ Companion Halo (+99% Permanent Global Output) right away 💜`
-          : `🌟 Dạ ưu tiên riêng cho Người Chơi Đầu Tiên nè! ${aName()} đã kích hoạt vĩnh viễn ✨ Hào Quang Đồng Hành (+99% Toàn Cục) cho Sếp rồi đó 💜`);
+          ? `🌟 Special gift granted for our Founding Player! Activated ✨ Companion Halo (+100% Permanent Global Output) right away 💜`
+          : `🌟 Dạ ưu tiên riêng cho Người Chơi Đầu Tiên nè! ${aName()} đã kích hoạt vĩnh viễn ✨ Hào Quang Đồng Hành (+100% Toàn Cục) cho Sếp rồi đó 💜`);
       } else {
         pushChat('aria', isEn()
-          ? `🌟 You already have the Early Founder ✨ Companion Halo (+99% Global) active!`
-          : `🌟 Sếp đã sở hữu Đặc Quyền Tiên Phong ✨ Hào Quang Đồng Hành (+99% Toàn Cục) rồi nha!`);
+          ? `🌟 You already have the Early Founder ✨ Companion Halo (+100% Global) active!`
+          : `🌟 Sếp đã sở hữu Đặc Quyền Tiên Phong ✨ Hào Quang Đồng Hành (+100% Toàn Cục) rồi nha!`);
       }
       return;
     }
@@ -468,6 +497,14 @@ window.VibeCode.AssistantUI = (function () {
         pushChat('aria', en
           ? `⏳ Coffee machine is recharging — ${Math.ceil(s.assistant.coffeeCd)}s left!`
           : `⏳ Cà phê đang pha lại, còn ${Math.ceil(s.assistant.coffeeCd)} giây nữa nhé Sếp!`);
+      }
+      return;
+    }
+
+    // 2.5. VibeStock Market Radar
+    if (/(vibestock|chứng khoán|chung khoan|cổ phiếu|co phieu|stock|thị trường|thi truong|đầu tư|dau tu)/.test(low)) {
+      if (window.VibeCode.StockUI) {
+        pushChat('aria', window.VibeCode.StockUI.getAriaTip());
       }
       return;
     }
@@ -610,20 +647,43 @@ window.VibeCode.AssistantUI = (function () {
     try { recognition.start(); } catch (e) { isListening = false; }
   }
 
-  function switchChatMode(mode) {
+  async function switchChatMode(mode) {
+    // Auto-lock & wipe incognito RAM when leaving Private mode!
+    if (chatMode === 'private' && mode !== 'private' && Vault()) {
+      if (Vault().isIncognito()) privateRamHistory = [];
+      if (Vault().hasPin()) { Vault().lock(); privateRamHistory = []; vaultLoaded = false; }
+    }
     chatMode = mode;
     document.querySelectorAll('#chatModeSwitch .cm-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.cmode === mode);
     });
     syncLanguageUi();
+
+    if (mode === 'private') {
+      if (Vault() && Vault().isLocked()) {
+        const err = document.getElementById('pinErrorMsg');
+        if (err) err.textContent = '';
+        const inp = document.getElementById('pinUnlockInput');
+        if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 50); }
+        return;
+      }
+      if (!vaultLoaded && Vault()) {
+        privateRamHistory = await Vault().loadEncryptedMessages();
+        vaultLoaded = true;
+      }
+    }
+
     const list = getActiveHistory();
     if (list.length === 0) {
       const rt = Prog().getRealTimeInfo();
       const en = isEn();
       if (mode === 'private') {
+        const incNote = (Vault() && Vault().isIncognito())
+          ? (en ? ' [💨 Ephemeral Mode: auto-wipes on close]' : ' [💨 Chế độ Ẩn danh: tự hủy khi đóng]')
+          : (en ? ' [🛡️ Encrypted AES-256 local vault]' : ' [🛡️ Đã mã hóa cục bộ AES-256]');
         pushChat('aria', en
-          ? `🔒 Welcome ${callUser()} to ${aName()}'s private corner 💜 No work talk here — vent, ask for food ideas, hear a joke, or say "call me ..." / "I like ..." so I remember!`
-          : `🔒 Chào mừng ${callUser()} vào góc nói chuyện riêng của ${aName()} 💜 Ở đây không bàn công việc nha — ${callUser()} cứ tâm sự thoải mái, hỏi ăn gì, nghe chuyện vui, hoặc nhắn "gọi mình là ..." / "mình thích ..." để mình ghi nhớ riêng!`);
+          ? `🔒 Welcome ${callUser()} to ${aName()}'s private vault 💜${incNote} Vent freely, ask for food ideas, or say "call me ..." / "I like ..."!`
+          : `🔒 Chào mừng ${callUser()} vào két sắt riêng tư của ${aName()} 💜${incNote} Cứ tâm sự thoải mái, hỏi ăn gì, nghe chuyện vui, hoặc nhắn "gọi mình là ..." / "mình thích ..." nha!`);
       } else {
         pushChat('aria', en
           ? `Hi Boss! I'm ${aName()}, your personal assistant. ${rt.icon} It's ${rt.clock}. Tap 🎙️ to talk or use "status", "weather", "check in", "ascend"!`
@@ -638,7 +698,66 @@ window.VibeCode.AssistantUI = (function () {
     chatOpen = forceOpen !== undefined ? forceOpen : !chatOpen;
     const drawer = document.getElementById('ariaChatDrawer');
     if (drawer) drawer.hidden = !chatOpen;
-    if (chatOpen) switchChatMode(chatMode);
+    if (chatOpen) {
+      switchChatMode(chatMode);
+    } else if (Vault()) {
+      // Auto-lock Private Vault & wipe RAM whenever chat drawer closes!
+      if (Vault().isIncognito()) { privateRamHistory = []; vaultLoaded = false; }
+      if (Vault().hasPin()) { Vault().lock(); privateRamHistory = []; vaultLoaded = false; }
+    }
+  }
+
+  function openPinSettingsModal() {
+    const en = isEn();
+    const v = Vault();
+    const has = v.hasPin();
+    Views().openModal(en ? '🔐 Private Vault PIN & Security' : '🔐 Khóa PIN & Bảo Mật Góc Riêng Tư', `
+      <div class="aria-hero">
+        <strong style="color:${has ? 'var(--green)' : 'var(--yellow)'}">
+          ${has
+            ? (en ? '🔐 PIN Lock is ACTIVE (AES-256 Encrypted)' : '🔐 Khóa PIN ĐANG BẬT (Mã hóa AES-256)')
+            : (en ? '🔓 No PIN set yet (AES-256 local encryption active)' : '🔓 Chưa đặt Mã PIN (đang mã hóa AES-256 cục bộ)')}
+        </strong>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:3px">
+          ${en
+            ? 'Set a 4–6 digit PIN to lock 🔒 Private chat automatically whenever closed. Nobody using your device can read your private messages.'
+            : 'Đặt Mã PIN (4–6 số) để tự động khóa tab 🔒 Riêng tư ngay khi đóng khung chat. Người mượn máy sẽ không đọc được tin nhắn riêng của bạn.'}
+        </div>
+      </div>
+      <div class="aria-box">
+        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:4px">${en ? 'Enter new 4–6 digit PIN:' : 'Nhập Mã PIN mới (4–6 chữ số):'}</label>
+        <input id="newPinInput" class="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="1234"/>
+        <div id="pinSetMsg" style="font-size:11px;color:var(--red);min-height:14px;margin-top:4px"></div>
+      </div>
+      <div class="review-actions">
+        <button id="btnSavePin" class="merge-btn">${has ? (en ? 'Update PIN' : 'Đổi Mã PIN') : (en ? 'Enable PIN Lock' : 'Bật Khóa PIN')}</button>
+        ${has ? `<button id="btnDisablePin" class="btn-danger">${en ? 'Remove PIN' : 'Gỡ Khóa PIN'}</button>` : `<button id="btnCancelPin" class="btn-sec">${en ? 'Close' : 'Đóng'}</button>`}
+      </div>
+    `);
+
+    document.getElementById('btnSavePin').addEventListener('click', async () => {
+      const val = document.getElementById('newPinInput').value.trim();
+      const ok = await v.setPin(val, privateRamHistory);
+      if (!ok) {
+        document.getElementById('pinSetMsg').textContent = en ? 'PIN must be 4 to 6 digits (0-9).' : 'Mã PIN phải gồm 4 đến 6 chữ số (0-9).';
+        return;
+      }
+      Views().closeModal();
+      updatePrivateBar();
+      Views().showToast(en ? '🔐 Private PIN Lock enabled!' : '🔐 Đã bật Khóa Mã PIN & Mã hóa AES-256!');
+    });
+
+    const dis = document.getElementById('btnDisablePin');
+    if (dis) {
+      dis.addEventListener('click', async () => {
+        await v.removePin(privateRamHistory);
+        Views().closeModal();
+        updatePrivateBar();
+        Views().showToast(en ? '🔓 PIN Lock removed.' : '🔓 Đã gỡ Khóa Mã PIN.');
+      });
+    }
+    const can = document.getElementById('btnCancelPin');
+    if (can) can.addEventListener('click', () => Views().closeModal());
   }
 
   function openAiAccountModal() {
@@ -773,7 +892,7 @@ window.VibeCode.AssistantUI = (function () {
           <div style="font-size:10px;color:var(--accent);font-weight:800">${aTier.icon} ${tierLabel} • ${rt.icon} ${rt.clock}</div>
           <strong style="font-size:15px">👩‍💼 ${aName()} — ${en ? 'All-in-One Assistant' : 'Trợ Lý Toàn Diện'}</strong>
           ${s.isFounder
-            ? `<div class="founder-pill">🌟 ${en ? 'EARLY FOUNDER EDITION — ✨ Companion Halo (+99% Global) ACTIVE!' : 'NGƯỜI CHƠI TIÊN PHONG (FOUNDER) — ✨ Hào Quang +99% ĐÃ KÍCH HOẠT!'}</div>`
+            ? `<div class="founder-pill">🌟 ${en ? 'EARLY FOUNDER EDITION — ✨ Companion Halo (+100% Global) ACTIVE!' : 'NGƯỜI CHƠI TIÊN PHONG (FOUNDER) — ✨ Hào Quang +100% ĐÃ KÍCH HOẠT!'}</div>`
             : ''}
           <div style="font-size:11px;color:var(--text-dim);margin-top:3px">${prog.getBestAdvice()}</div>
         </div>
@@ -877,17 +996,44 @@ window.VibeCode.AssistantUI = (function () {
       </div>
 
       <div class="aria-box">
-        <div style="font-weight:800;font-size:11.5px;color:var(--purple);margin-bottom:6px">
-          ⚙️ ${en ? '7 EVOLUTION TIERS & AUTOMATION' : '7 BẬC TIẾN HÓA & TỰ ĐỘNG HÓA'}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+          <div style="font-weight:800;font-size:11.5px;color:var(--purple)">
+            ⚙️ ${en ? '10 EVOLUTION TIERS & AUTO-PILOT' : '10 BẬC TIẾN HÓA & TỰ ĐỘNG HÓA'}
+          </div>
+          <div style="display:flex;align-items:center;gap:5px">
+            <span style="font-size:10px;color:var(--accent);font-weight:700">
+              ⚡ ${prog.getAutoPilotInterval()}s/${en ? 'pulse' : 'nhịp'}${prog.hasTrioOverclock() ? ' • 🤖x2' : ''}
+            </span>
+            ${(s.level || 1) >= 10 ? (() => {
+              const unlockedKeys = prog.AUTO_KEYS.filter(k => (s.level || 1) >= k.reqLevel);
+              const allOn = unlockedKeys.length > 0 && unlockedKeys.every(k => !!a[k.key]);
+              return `<button id="btnAutoPilotAll" class="mini-refill" style="font-size:10px;padding:3px 7px">${allOn ? (en ? '⏸ Pause All' : '⏸ Tắt hết') : (en ? '⚡ Auto-Pilot ALL' : '⚡ Bật Tất Cả')}</button>`;
+            })() : ''}
+          </div>
         </div>
+        ${(() => {
+          const lastAct = prog.getLastAutoAction();
+          if (!lastAct) return '';
+          return `<div style="font-size:10px;color:var(--green);background:rgba(63,185,80,0.09);border:1px solid rgba(63,185,80,0.28);border-radius:6px;padding:4px 7px;margin-bottom:6px">
+            🤖 ${en ? 'Latest:' : 'Gần nhất:'} ${en ? lastAct.en : lastAct.vi}
+          </div>`;
+        })()}
         <div class="aria-tier-list">
           ${prog.ASSISTANT_TIERS.map(t => {
             const unlocked = (s.level || 1) >= t.reqLevel;
             let toggleHtml = '';
-            if (unlocked && t.tier === 2) toggleHtml = `<input type="checkbox" data-auto-key="autoShip" ${a.autoShip ? 'checked' : ''}/>`;
-            if (unlocked && t.tier === 3) toggleHtml = `<input type="checkbox" data-auto-key="autoFixBug" ${a.autoFixBug ? 'checked' : ''}/>`;
-            if (unlocked && t.tier === 4) toggleHtml = `<input type="checkbox" data-auto-key="autoUpgrade" ${a.autoUpgrade ? 'checked' : ''}/>`;
-            if (unlocked && t.tier === 5) toggleHtml = `<input type="checkbox" data-auto-key="autoVibe" ${a.autoVibe ? 'checked' : ''}/>`;
+            if (unlocked && t.tier === 2) toggleHtml = `<input type="checkbox" data-auto-key="autoShip" ${a.autoShip ? 'checked' : ''} title="Auto-Ship"/>`;
+            if (unlocked && t.tier === 3) toggleHtml = `<input type="checkbox" data-auto-key="autoFixBug" ${a.autoFixBug ? 'checked' : ''} title="Auto-Fix Bug"/>`;
+            if (unlocked && t.tier === 4) toggleHtml = `<input type="checkbox" data-auto-key="autoUpgrade" ${a.autoUpgrade ? 'checked' : ''} title="Auto-Upgrade"/>`;
+            if (unlocked && t.tier === 5) toggleHtml = `<input type="checkbox" data-auto-key="autoVibe" ${a.autoVibe ? 'checked' : ''} title="Auto-VibeSystems"/>`;
+            if (unlocked && t.tier === 6) toggleHtml = `<input type="checkbox" data-auto-key="autoVibePrompt" ${a.autoVibePrompt ? 'checked' : ''} title="Auto-Vibe Prompt"/>`;
+            if (unlocked && t.tier === 8) toggleHtml = `
+              <div style="display:flex;gap:6px;align-items:center;font-size:10px">
+                <label style="display:flex;align-items:center;gap:2px;cursor:pointer" title="Auto-Coffee">☕<input type="checkbox" data-auto-key="autoCoffee" ${a.autoCoffee ? 'checked' : ''}/></label>
+                <label style="display:flex;align-items:center;gap:2px;cursor:pointer" title="Auto-Refactor">🧹<input type="checkbox" data-auto-key="autoRefactor" ${a.autoRefactor ? 'checked' : ''}/></label>
+              </div>`;
+            if (unlocked && t.tier === 9) toggleHtml = `<input type="checkbox" data-auto-key="autoSev1" ${a.autoSev1 ? 'checked' : ''} title="Auto-SEV-1"/>`;
+            if (unlocked && t.tier === 10) toggleHtml = `<input type="checkbox" data-auto-key="autoAscend" ${a.autoAscend ? 'checked' : ''} title="Auto-Ascend"/>`;
             return `
               <div class="aria-tier-row ${unlocked ? 'ok' : 'locked'}">
                 <div style="flex:1">
@@ -1029,10 +1175,25 @@ window.VibeCode.AssistantUI = (function () {
       chatBtn.addEventListener('click', () => { Views().closeModal(); toggleChat(true); });
     }
 
+    const btnAllAuto = document.getElementById('btnAutoPilotAll');
+    if (btnAllAuto) {
+      btnAllAuto.addEventListener('click', () => {
+        const unlockedKeys = prog.AUTO_KEYS.filter(k => (s.level || 1) >= k.reqLevel);
+        const allOn = unlockedKeys.length > 0 && unlockedKeys.every(k => !!a[k.key]);
+        prog.setAllAutoPilot(!allOn);
+        if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(!allOn);
+        Views().showToast(!allOn
+          ? (en ? '⚡ Auto-Pilot ALL enabled!' : '⚡ Đã bật tất cả Auto-Pilot!')
+          : (en ? '⏸ Auto-Pilot paused.' : '⏸ Đã tạm tắt toàn bộ Auto-Pilot.'));
+        openPanel();
+      });
+    }
+
     document.querySelectorAll('[data-auto-key]').forEach(chk => {
       chk.addEventListener('change', () => {
         s.assistant[chk.dataset.autoKey] = chk.checked;
         window.VibeCode.Storage.save();
+        openPanel();
       });
     });
 
@@ -1139,13 +1300,65 @@ window.VibeCode.AssistantUI = (function () {
     const clearPriv = document.getElementById('btnClearPrivate');
     if (clearPriv) {
       clearPriv.addEventListener('click', () => {
-        S().assistant.privateHistory = [];
-        window.VibeCode.Storage.save();
+        privateRamHistory = [];
+        if (Vault()) Vault().clearMessagesOnly();
         switchChatMode('private');
         Views().showToast(isEn() ? '🗑️ Cleared private chat history!' : '🗑️ Đã dọn sạch lịch sử nói chuyện riêng!');
       });
     }
 
+    const incBtn = document.getElementById('btnToggleIncognito');
+    if (incBtn) {
+      incBtn.addEventListener('click', () => {
+        if (!Vault()) return;
+        const next = !Vault().isIncognito();
+        Vault().setIncognito(next);
+        if (next) privateRamHistory = [];
+        updatePrivateBar();
+        Views().showToast(next
+          ? (isEn() ? '💨 Ephemeral Mode ON — auto-wipes when closed!' : '💨 Đã bật Không Lưu Dấu Vết — đóng là tự xóa sạch!')
+          : (isEn() ? '🛡️ Encrypted Vault storage restored.' : '🛡️ Đã bật lại lưu mã hóa AES-256.'));
+      });
+    }
+
+    const pinSetBtn = document.getElementById('btnPinSettings');
+    if (pinSetBtn) pinSetBtn.addEventListener('click', openPinSettingsModal);
+
+    const unlockBtn = document.getElementById('btnUnlockPin');
+    const unlockInp = document.getElementById('pinUnlockInput');
+    async function tryUnlockPin() {
+      if (!Vault() || !unlockInp) return;
+      const ok = await Vault().unlock(unlockInp.value);
+      if (ok) {
+        unlockInp.value = '';
+        vaultLoaded = false;
+        await switchChatMode('private');
+      } else {
+        const err = document.getElementById('pinErrorMsg');
+        if (err) err.textContent = isEn() ? '❌ Wrong PIN!' : '❌ Sai Mã PIN!';
+        if (window.VibeCode.Audio) window.VibeCode.Audio.errorBuzz();
+      }
+    }
+    if (unlockBtn) unlockBtn.addEventListener('click', tryUnlockPin);
+    if (unlockInp) unlockInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryUnlockPin(); } });
+
+    const forgotBtn = document.getElementById('btnForgotPin');
+    if (forgotBtn) {
+      forgotBtn.addEventListener('click', () => {
+        const ok = confirm(isEn()
+          ? 'Forgot PIN? This will permanently WIPE all encrypted private messages and remove the PIN lock. Continue?'
+          : 'Quên Mã PIN? Thao tác này sẽ XÓA SẠCH lịch sử trò chuyện riêng tư đã mã hóa rồi mới gỡ khóa PIN. Tiếp tục?');
+        if (ok && Vault()) {
+          Vault().wipeVaultAndResetPin();
+          privateRamHistory = [];
+          vaultLoaded = true;
+          switchChatMode('private');
+          Views().showToast(isEn() ? '🔓 Vault wiped & unlocked.' : '🔓 Đã xóa sạch lịch sử & gỡ khóa PIN.');
+        }
+      });
+    }
+
+    if (Vault()) Vault().scrubLegacyPlaintext();
     syncLanguageUi();
   }
 

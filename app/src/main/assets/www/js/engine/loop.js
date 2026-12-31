@@ -72,10 +72,12 @@ window.VibeCode.Loop = (function () {
       }
     }
 
+    const trioOverclock = (window.VibeCode.Progression && window.VibeCode.Progression.hasTrioOverclock && window.VibeCode.Progression.hasTrioOverclock()) ? 2 : 1;
+
     const codeLv = (s.bots && s.bots.codeLv) || 0;
     if (codeLv > 0) {
       codeBotAcc += dt;
-      const step = 1 / (codeLv * 0.8);
+      const step = 1 / (codeLv * 0.8 * trioOverclock);
       if (codeBotAcc >= step) {
         codeBotAcc -= step;
         const res = Eco.performTap();
@@ -86,8 +88,9 @@ window.VibeCode.Loop = (function () {
     const aiLv = (s.bots && s.bots.aiLv) || 0;
     if (aiLv > 0) {
       aiBotAcc += dt;
-      if (aiBotAcc >= 8) {
-        aiBotAcc -= 8;
+      const harvestInterval = 8 / trioOverclock;
+      if (aiBotAcc >= harvestInterval) {
+        aiBotAcc -= harvestInterval;
         const bonus = Math.max(15, (Eco.getAutoRate() + Eco.getTapPower() * 2) * (aiLv * 2.5));
         Eco.addLines(bonus);
       }
@@ -130,6 +133,9 @@ window.VibeCode.Loop = (function () {
     }
     if (window.VibeCode.PomodoroUI) {
       window.VibeCode.PomodoroUI.tick(dt);
+    }
+    if (window.VibeCode.StockUI) {
+      window.VibeCode.StockUI.tick(dt);
     }
 
     // 8. PR Checkpoints

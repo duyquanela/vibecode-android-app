@@ -1,4 +1,4 @@
-// Infinite Leveling, Rank Ascension (Every 10 Levels) & 7-Tier Female Assistant (Aria) Engine
+// Infinite Leveling, Rank Ascension (Every 10 Levels) & 10-Tier Female Assistant (Aria) Engine
 window.VibeCode = window.VibeCode || {};
 
 window.VibeCode.Progression = (function () {
@@ -36,14 +36,32 @@ window.VibeCode.Progression = (function () {
     {
       tier: 6, reqLevel: 120, icon: '👑',
       titleVi: 'Đồng Sáng Lập (Co-Founder)', titleEn: 'Co-Founder',
-      perkVi: 'Mở khóa ✨ Auto-Vibe Prompt (giảm 50% ảo giác) + Khiên Streak',
+      perkVi: 'Mở khóa ✨ Auto-Vibe Prompt thật (giảm 50% ảo giác) + Khiên Streak',
       perkEn: 'Unlocks ✨ Auto-Vibe Prompt (-50% hallucination) + Streak Shield'
     },
     {
       tier: 7, reqLevel: 160, icon: '🌌',
       titleVi: 'Nữ Thần Lượng Tử', titleEn: 'Quantum Executive',
-      perkVi: 'Hào quang & cánh năng lượng 32-Bit • +15% toàn cục mỗi lần chuyển cấp ∞',
-      perkEn: '32-Bit Halo & Energy Wings • +15% global per infinite ascension ∞'
+      perkVi: 'Cánh năng lượng 32-Bit • +15% toàn cục mỗi lần chuyển cấp ∞',
+      perkEn: '32-Bit Energy Wings • +15% global per infinite ascension ∞'
+    },
+    {
+      tier: 8, reqLevel: 200, icon: '💎',
+      titleVi: 'Kiến Trúc Sư Singularity', titleEn: 'Singularity Architect',
+      perkVi: 'Mở khóa ☕ Auto-Coffee + 🧹 Auto-Refactor Tech Debt • Vệ tinh dữ liệu 32-Bit',
+      perkEn: 'Unlocks ☕ Auto-Coffee + 🧹 Auto-Refactor Tech Debt • Orbiting Data Satellites'
+    },
+    {
+      tier: 9, reqLevel: 250, icon: '🔮',
+      titleVi: 'Nữ Hoàng Đa Vũ Trụ', titleEn: 'Multiverse Empress',
+      perkVi: 'Mở khóa 🚨 Auto-SEV-1 (tự ứng cứu sập server & thu Rương) • Cánh 4 tầng + Vương miện Hologram',
+      perkEn: 'Unlocks 🚨 Auto-SEV-1 (auto-resolves outages & Hero Chest) • 4-Layer Wings + Holo Crown'
+    },
+    {
+      tier: 10, reqLevel: 300, icon: '🌠',
+      titleVi: 'Thực Thể Toàn Năng (Omni-AI)', titleEn: 'Cosmic Omni-AI',
+      perkVi: 'Mở khóa 🚀 Auto-Ascend (tự Chuyển Cấp) + ⚡ Overclock Bộ Ba Robot x2 tốc độ • Hào quang Ngân Hà',
+      perkEn: 'Unlocks 🚀 Auto-Ascend (auto-breakthrough) + ⚡ x2 Trio Bot Overclock • Galaxy Aura'
     }
   ];
 
@@ -93,7 +111,7 @@ window.VibeCode.Progression = (function () {
   ];
 
   const AFFECTION_PERKS = [
-    { lv: 1,  founderOnly: true, icon: '🌟', vi: 'Độc quyền Tiên Phong (Founder): Hào Quang +99% Toàn Cục vĩnh viễn!', en: 'Exclusive Founder Halo: +99% Permanent Global Output!' },
+    { lv: 1,  founderOnly: true, icon: '🌟', vi: 'Độc quyền Tiên Phong (Founder): Hào Quang +100% Toàn Cục vĩnh viễn!', en: 'Exclusive Founder Halo: +100% Permanent Global Output!' },
     { lv: 2,  icon: '☕', vi: 'Giảm 20 giây hồi chiêu Pha Cà Phê', en: '-20s Brew Coffee cooldown' },
     { lv: 4,  icon: '🚀', vi: '+20% thêm sản lượng Toàn Đế Chế', en: '+20% additional Global Output' },
     { lv: 6,  icon: '💜', vi: 'Aria bắn tim & pháo hoa mỗi khi gõ Crit', en: 'Aria emits hearts & fireworks on Crits' },
@@ -124,14 +142,14 @@ window.VibeCode.Progression = (function () {
   }
 
   // Affection & Accessories multipliers:
-  // - Exclusive Early Founder players ("xin đặc quyền"): +99% Companion Halo permanently!
+  // - Exclusive Early Founder players ("xin đặc quyền"): +100% Companion Halo permanently!
   // - Normal / later players at Affection Lv.10: +35% Companion Halo permanently (+15%/lv past Lv.10)!
   function getCompanionGlobalMult() {
     const s = S();
     const a = s.assistant || {};
     const lv = getAffectionInfo().lv;
     let bonus = 0;
-    if (s.isFounder) bonus += 0.99;
+    if (s.isFounder) bonus += 1.00;
     else if (lv >= 10) bonus += 0.35;
     if (lv >= 4) bonus += 0.20;
     if (lv >= 10) bonus += (lv - 10) * 0.15;
@@ -461,8 +479,60 @@ window.VibeCode.Progression = (function () {
     return `📊 BÁO CÁO TÌNH HÌNH — ${rank.vi} (Lv.${ep.level}/${ep.cap}, ${ep.pct.toFixed(0)}% EXP) | Sản lượng: ${bn.format(eco.getTapPower())}/tap & ${bn.format(eco.getAutoRate())}/s | Merge PR v${s.sprint}.0: ${pres.getProgressPct().toFixed(1)}% | Roadmap: ${ms.pct}% | Chứng chỉ: ${certCount}/5 | Bug đã sửa: ${s.stats.bugsFixed}. ${getBestAdvice()}`;
   }
 
-  // Periodic Auto-Assistant execution (runs inside Loop)
+  // Periodic Auto-Assistant execution (runs inside Loop; cadence scales faster with Affection & Tier 10!)
+  const AUTO_KEYS = [
+    { key: 'autoShip',       reqLevel: 10 },
+    { key: 'autoFixBug',     reqLevel: 30 },
+    { key: 'autoUpgrade',    reqLevel: 50 },
+    { key: 'autoVibe',       reqLevel: 80 },
+    { key: 'autoVibePrompt', reqLevel: 120 },
+    { key: 'autoCoffee',     reqLevel: 200 },
+    { key: 'autoRefactor',   reqLevel: 200 },
+    { key: 'autoSev1',       reqLevel: 250 },
+    { key: 'autoAscend',     reqLevel: 300 }
+  ];
+
   let autoAcc = 0;
+  let lastAutoAction = null;
+
+  function getAutoPilotInterval() {
+    const lv = S().level || 1;
+    const affLv = getAffectionInfo().lv;
+    const base = Math.max(0.8, 2.2 - (affLv - 1) * 0.08);
+    return lv >= 300 ? Math.max(0.6, +(base - 0.2).toFixed(2)) : +base.toFixed(2);
+  }
+
+  function hasTrioOverclock() {
+    return (S().level || 1) >= 300;
+  }
+
+  function setAllAutoPilot(enabled) {
+    const s = S();
+    const a = s.assistant;
+    if (!a) return 0;
+    const lv = s.level || 1;
+    let count = 0;
+    AUTO_KEYS.forEach(item => {
+      if (lv >= item.reqLevel) {
+        a[item.key] = !!enabled;
+        count += 1;
+      }
+    });
+    window.VibeCode.Storage.save();
+    return count;
+  }
+
+  function getLastAutoAction() {
+    return lastAutoAction;
+  }
+
+  function recordAuto(vi, en, celebrate) {
+    lastAutoAction = { vi, en, ts: Date.now() };
+    if (celebrate && window.VibeCode.DeskCanvas && window.VibeCode.DeskCanvas.triggerCelebrate) {
+      window.VibeCode.DeskCanvas.triggerCelebrate();
+    }
+  }
+
   function tickAssistant(dt) {
     const s = S();
     const a = s.assistant;
@@ -474,23 +544,95 @@ window.VibeCode.Progression = (function () {
     if (a.bobaBoostTimer > 0) a.bobaBoostTimer = Math.max(0, a.bobaBoostTimer - dt);
 
     autoAcc += dt;
-    if (autoAcc < 2.2) return;
+    const interval = getAutoPilotInterval();
+    if (autoAcc < interval) return;
     autoAcc = 0;
 
     const lv = s.level || 1;
     const eco = window.VibeCode.Economy;
+    const ev = window.VibeCode.EventsUI;
     let acted = false;
+
+    // Tier 10 (Lv.300+): Auto-Ascend Breakthrough
+    if (lv >= 300 && a.autoAscend && canAscend()) {
+      const res = executeAscension();
+      if (res) {
+        acted = true;
+        recordAuto(
+          `🚀 Tự Đột Phá lên Lv.${res.newLevel} (+${res.coinsGain}🪙, +${res.commitsGain}₡)!`,
+          `🚀 Auto-Ascended to Lv.${res.newLevel} (+${res.coinsGain}🪙, +${res.commitsGain}₡)!`,
+          true
+        );
+        if (window.VibeCode.Views) {
+          window.VibeCode.Views.showToast(s.lang === 'en'
+            ? `🌠 Aria Auto-Ascended! Lv.${res.newLevel} (+${res.coinsGain}🪙)`
+            : `🌠 Aria tự Chuyển Cấp! Lv.${res.newLevel} (+${res.coinsGain}🪙)`);
+          window.VibeCode.Views.renderAll();
+        }
+      }
+    }
+
+    // Tier 9 (Lv.250+): Auto-Resolve SEV-1 Emergency
+    if (lv >= 250 && a.autoSev1 && ev && ev.autoStepSev1) {
+      const sevRes = ev.autoStepSev1();
+      if (sevRes) {
+        acted = true;
+        if (sevRes.resolved) {
+          recordAuto('🚨 Đã tự dập tắt sự cố SEV-1 & thu trọn Rương thưởng!', '🚨 Auto-resolved SEV-1 outage & claimed Hero Chest!', true);
+        } else {
+          recordAuto('🚨 Đang tự ứng cứu SEV-1 Production...', '🚨 Auto-mitigating SEV-1 outage...', false);
+        }
+      }
+    }
+
+    // Tier 8 (Lv.200+): Auto-Brew Coffee
+    if (lv >= 200 && a.autoCoffee && a.coffeeCd <= 0) {
+      const cRes = brewCoffee();
+      if (cRes) {
+        acted = true;
+        recordAuto(`☕ Tự pha Cà Phê x${cRes.mult} (${cRes.dur}s) & +1❤️!`, `☕ Auto-brewed x${cRes.mult} Coffee (${cRes.dur}s) & +1❤️!`, true);
+      }
+    }
+
+    // Tier 8 (Lv.200+): Auto-Refactor Tech Debt (when >= 45%)
+    if (lv >= 200 && a.autoRefactor && ev && ev.autoRefactorDebt) {
+      const rRes = ev.autoRefactorDebt();
+      if (rRes) {
+        acted = true;
+        recordAuto(`🧹 Tự Refactor dọn -${rRes.reduced}% Tech Debt (+20% Code Sạch)!`, `🧹 Auto-Refactored -${rRes.reduced}% Tech Debt (+20% Clean Code)!`, true);
+      }
+    }
+
+    // Tier 6 (Lv.120+): Real Auto-Vibe Prompt (safe risk & healthy Tech Debt)
+    if (lv >= 120 && a.autoVibePrompt && ev && ev.autoTriggerVibePrompt) {
+      const vRes = ev.autoTriggerVibePrompt();
+      if (vRes) {
+        acted = true;
+        if (vRes.jackpot) {
+          recordAuto(`✨ Auto-Vibe trúng Jackpot x${vRes.mult} (${vRes.dur}s)!`, `✨ Auto-Vibe hit x${vRes.mult} Jackpot (${vRes.dur}s)!`, true);
+        } else {
+          recordAuto('🌪️ Auto-Vibe gặp ảo giác — đang gọi Auto-Fix dọn Bug!', '🌪️ Auto-Vibe hallucinated — Auto-Fix clearing bugs!', false);
+        }
+      }
+    }
 
     // Tier 2 (Lv.10+): Auto-Ship Backlog
     if (lv >= 10 && a.autoShip && Array.isArray(s.backlog)) {
       const ready = s.backlog.find(t => t.progress >= t.goal);
-      if (ready && eco.shipTicket(ready.uid)) acted = true;
+      if (ready && eco.shipTicket(ready.uid)) {
+        acted = true;
+        recordAuto('📦 Đã tự Ship 1 Ticket Backlog hoàn thành!', '📦 Auto-shipped a completed Backlog ticket!', false);
+      }
     }
 
     // Tier 3 (Lv.30+): Auto-Fix Bugs on Logs
     if (lv >= 30 && a.autoFixBug) {
       const activeBug = document.querySelector('#logsFeed .bug-active');
-      if (activeBug) { activeBug.click(); acted = true; }
+      if (activeBug) {
+        activeBug.click();
+        acted = true;
+        recordAuto('🐛 Đã tự vá 1 Bug đỏ trên System Logs!', '🐛 Auto-fixed a red Bug on System Logs!', false);
+      }
     }
 
     // Tier 4 (Lv.50+): Smart Auto-Upgrade Shop (buys cheapest affordable Tap/Auto)
@@ -501,13 +643,16 @@ window.VibeCode.Progression = (function () {
       let pick = null;
       d.AUTO_UPGRADES.forEach(u => {
         const c = bn.bulkCost(u.baseCost, u.growth, s.autoLevels[u.id] || 0, 1, disc);
-        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'auto', id: u.id, c };
+        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'auto', id: u.id, c, name: u.name };
       });
       d.TAP_UPGRADES.forEach(u => {
         const c = bn.bulkCost(u.baseCost, u.growth, s.tapLevels[u.id] || 0, 1, disc);
-        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'tap', id: u.id, c };
+        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'tap', id: u.id, c, name: u.name };
       });
-      if (pick && eco.buyUpgrade(pick.cat, pick.id)) acted = true;
+      if (pick && eco.buyUpgrade(pick.cat, pick.id)) {
+        acted = true;
+        recordAuto(`🛒 Tự nâng cấp Shop: ${pick.name}`, `🛒 Auto-upgraded Shop: ${pick.name}`, false);
+      }
     }
 
     // Tier 5 (Lv.80+): Auto-VibeSystems
@@ -517,10 +662,13 @@ window.VibeCode.Progression = (function () {
       pillars.forEach(p => {
         p.tiers.forEach(t => {
           const c = eco.getVibeCost(t);
-          if (s.lines >= c && (!pick || c < pick.c)) pick = { id: t.id, c };
+          if (s.lines >= c && (!pick || c < pick.c)) pick = { id: t.id, c, name: t.name };
         });
       });
-      if (pick && eco.buyVibeUnit(pick.id)) acted = true;
+      if (pick && eco.buyVibeUnit(pick.id)) {
+        acted = true;
+        recordAuto(`♾️ Tự mua dây chuyền: ${pick.name}`, `♾️ Auto-bought VibeSystem: ${pick.name}`, false);
+      }
     }
 
     if (acted && window.VibeCode.Views) {
@@ -534,6 +682,7 @@ window.VibeCode.Progression = (function () {
     OUTFITS,
     GIFTS,
     AFFECTION_PERKS,
+    AUTO_KEYS,
     xpForLevel,
     getLevelCap,
     addExp,
@@ -545,6 +694,10 @@ window.VibeCode.Progression = (function () {
     getLevelAndAscensionMult,
     getAffectionInfo,
     hasCompanionHalo,
+    getAutoPilotInterval,
+    hasTrioOverclock,
+    setAllAutoPilot,
+    getLastAutoAction,
     addAffection,
     getCompanionGlobalMult,
     getAccessoryTapMult,

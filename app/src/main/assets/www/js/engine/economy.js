@@ -154,10 +154,12 @@ window.VibeCode.Economy = (function () {
     const coffeeMult = (s.assistant && s.assistant.coffeeBuffTimer > 0) ? (s.assistant.coffeeBuffMult || 2) : 1;
     const progMult = window.VibeCode.Progression ? window.VibeCode.Progression.getLevelAndAscensionMult() : 1;
     const compMult = window.VibeCode.Progression ? window.VibeCode.Progression.getCompanionGlobalMult() : 1;
+    const stockMult = window.VibeCode.StockUI ? window.VibeCode.StockUI.getPortfolioGlobalMult() : 1;
 
     return (1 + s.mergesCount * 0.35 + s.coins * 0.08)
       * progMult
       * compMult
+      * stockMult
       * getCertificateMult()
       * getKnowledgeMult()
       * getProductMult()

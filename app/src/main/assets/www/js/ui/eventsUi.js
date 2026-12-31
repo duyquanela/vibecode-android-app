@@ -479,5 +479,79 @@ window.VibeCode.EventsUI = (function () {
     renderTechDebtBar();
   }
 
-  return { init, tick, spawnPeriodicEvent, renderEventBar, renderTechDebtBar, openVibePrompt, openPrReview, startSev1 };
+  // --- ARIA AUTO-PILOT HOOKS ---
+  function autoTriggerVibePrompt() {
+    const s = S();
+    if (cd.vibe > 0 || Eco().getUnlockedStage() < 3) return null;
+    if ((s.techDebt || 0) >= 60) return null; // Keep Tech Debt healthy
+    const prompts = (window.VibeCode.ExtraData && window.VibeCode.ExtraData.VIBE_PROMPTS) || [];
+    if (!prompts.length) return null;
+    // Choose highest-reward prompt whose actual risk stays safe (<= 15%), else safest prompt
+    let pick = prompts[0];
+    prompts.forEach(p => {
+      if (getEffectiveRisk(p.risk) <= 0.15 && p.mult > pick.mult) pick = p;
+    });
+    cd.vibe = 75;
+    s.stats.vibePrompts = (s.stats.vibePrompts || 0) + 1;
+    Eco().addTechDebt(pick.debt || 15);
+
+    const hallucinated = Math.random() < getEffectiveRisk(pick.risk);
+    if (!hallucinated) {
+      s.vibeJackpotMult = pick.mult;
+      s.vibeJackpotTimer = pick.dur;
+      if (window.VibeCode.Logs) {
+        window.VibeCode.Logs.appendLine('TRACE', `✨ [ARIA AUTO] VIBE JACKPOT x${pick.mult} (${pick.dur}s)!`, false);
+      }
+      renderEventBar();
+      renderTechDebtBar();
+      return { jackpot: true, mult: pick.mult, dur: pick.dur };
+    }
+    Eco().addTechDebt(10);
+    if (window.VibeCode.Logs) {
+      window.VibeCode.Logs.appendLine('WARN', '⚠️ [ARIA AUTO] AI hallucinated — spawning Bug Storm for Auto-Fix!', false);
+      for (let i = 0; i < 5; i++) {
+        const b = window.VibeCode.Data.BUG_LOGS[i % window.VibeCode.Data.BUG_LOGS.length];
+        window.VibeCode.Logs.appendLine(b.lvl, `[BUG STORM] ${b.msg}`, true);
+      }
+    }
+    renderEventBar();
+    renderTechDebtBar();
+    return { jackpot: false };
+  }
+
+  function autoRefactorDebt() {
+    const s = S();
+    if (Eco().getUnlockedStage() < 3) return null;
+    if ((s.techDebt || 0) < 45 || (s.refactorCd || 0) > 0) return null;
+    const res = Eco().performRefactor();
+    if (res) {
+      renderTechDebtBar();
+      renderEventBar();
+      if (window.VibeCode.Views) window.VibeCode.Views.updateHudOnly();
+    }
+    return res;
+  }
+
+  function autoStepSev1() {
+    if (!sev1) return null;
+    // Aria resolves 4 incident steps per Auto-Pilot pulse -> clears SEV-1 rapidly with full rewards!
+    for (let i = 0; i < 4 && sev1; i++) {
+      handleSev1Click(sev1.nextIdx);
+    }
+    return { active: true, resolved: !sev1 };
+  }
+
+  return {
+    init,
+    tick,
+    spawnPeriodicEvent,
+    renderEventBar,
+    renderTechDebtBar,
+    openVibePrompt,
+    openPrReview,
+    startSev1,
+    autoTriggerVibePrompt,
+    autoRefactorDebt,
+    autoStepSev1
+  };
 })();

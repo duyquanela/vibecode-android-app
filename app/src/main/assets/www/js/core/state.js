@@ -36,7 +36,7 @@ window.VibeCode.State = (function () {
       exp: 0,
       ascension: 0,
       // Founder badge: false by default so later players grind Affection Lv.10 normally;
-      // Early players can ask Aria ("xin đặc quyền" / "founder") in Chat to unlock +99% Halo early!
+      // Early players can ask Aria ("xin đặc quyền" / "founder") in Chat to unlock +100% Halo early!
       isFounder: false,
 
       // Personal Female Assistant (Aria) — 7-tier evolution + Affection Perks + Gifts/Accessories
@@ -57,6 +57,11 @@ window.VibeCode.State = (function () {
         autoFixBug: true,
         autoUpgrade: false,
         autoVibe: false,
+        autoVibePrompt: false,
+        autoCoffee: false,
+        autoRefactor: false,
+        autoSev1: false,
+        autoAscend: false,
         coffeeCd: 0,
         coffeeBuffTimer: 0,
         coffeeBuffMult: 2
@@ -108,6 +113,14 @@ window.VibeCode.State = (function () {
       boostTimers: { auto_boost: 0, tap_boost: 0, auto_tap: 0 },
       vibeJackpotTimer: 0,
       vibeJackpotMult: 1,
+
+      // VibeStock — Real-Time IT Tech Stock Market Portfolio
+      stocks: {
+        holdings: {},
+        realizedProfit: 0,
+        tradesCount: 0,
+        dividendsEarned: 0
+      },
 
       // Active Backlog tickets
       backlog: [],

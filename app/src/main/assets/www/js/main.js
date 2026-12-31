@@ -16,6 +16,7 @@
     if (VC.AssistantUI) VC.AssistantUI.init();
     if (VC.LearnView) VC.LearnView.init();
     if (VC.PomodoroUI) VC.PomodoroUI.init();
+    if (VC.StockUI) VC.StockUI.init();
     VC.Views.init();
 
     // Respect saved desk collapse state
@@ -77,8 +78,18 @@
   });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !swReloaded) {
+        swReloaded = true;
+        location.reload();
+      }
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
     });
   }
 

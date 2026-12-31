@@ -114,9 +114,18 @@ window.VibeCode.State = (function () {
       vibeJackpotTimer: 0,
       vibeJackpotMult: 1,
 
-      // VibeStock — Real-Time IT Tech Stock Market Portfolio
+      // VibeStock — Full Multi-Sector Exchange + 5 Trading Modes + Aria Trust Fund
       stocks: {
         holdings: {},
+        cryptoHoldings: {},
+        bonds: { gov: 0, reit: 0, ai: 0 },
+        positions: [],
+        vcDeals: [],
+        ipoTicker: null,
+        ariaFund: 0,
+        ariaAutoTrade: false,
+        ariaHoldings: {},
+        ariaLogs: [],
         realizedProfit: 0,
         tradesCount: 0,
         dividendsEarned: 0

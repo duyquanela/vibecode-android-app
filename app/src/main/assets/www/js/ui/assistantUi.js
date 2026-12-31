@@ -501,8 +501,8 @@ window.VibeCode.AssistantUI = (function () {
       return;
     }
 
-    // 2.5. VibeStock Market Radar
-    if (/(vibestock|chứng khoán|chung khoan|cổ phiếu|co phieu|stock|thị trường|thi truong|đầu tư|dau tu)/.test(low)) {
+    // 2.5. VibeStock Market Radar & Insider Tips
+    if (/(vibestock|phím kèo|phim keo|chứng khoán|chung khoan|cổ phiếu|co phieu|stock|crypto|coin|trái phiếu|trai phieu|long|short|đòn bẩy|don bay|ipo|thị trường|thi truong|đầu tư|dau tu|kỳ lân|ky lan)/.test(low)) {
       if (window.VibeCode.StockUI) {
         pushChat('aria', window.VibeCode.StockUI.getAriaTip());
       }

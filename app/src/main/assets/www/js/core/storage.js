@@ -132,7 +132,20 @@ window.VibeCode.Storage = (function () {
         Object.keys(a.equipped || {}).filter(k => a.equipped[k])
       ],
       bt: s.bots ? [s.bots.aiLv || 0, s.bots.aiColor || 'cyan', s.bots.codeLv || 0, s.bots.codeAcc || 'none'] : [0, 'cyan', 0, 'none'],
-      vk: s.stocks ? [s.stocks.holdings || {}, Math.round(s.stocks.realizedProfit || 0), s.stocks.tradesCount || 0, s.stocks.dividendsEarned || 0] : [{}, 0, 0, 0]
+      vk: s.stocks ? [
+        s.stocks.holdings || {},
+        Math.round(s.stocks.realizedProfit || 0),
+        s.stocks.tradesCount || 0,
+        s.stocks.dividendsEarned || 0,
+        s.stocks.cryptoHoldings || {},
+        s.stocks.bonds || { gov: 0, reit: 0, ai: 0 },
+        Array.isArray(s.stocks.positions) ? s.stocks.positions : [],
+        Array.isArray(s.stocks.vcDeals) ? s.stocks.vcDeals : [],
+        s.stocks.ipoTicker || null,
+        Math.floor(s.stocks.ariaFund || 0),
+        s.stocks.ariaAutoTrade ? 1 : 0,
+        s.stocks.ariaHoldings || {}
+      ] : [{}, 0, 0, 0, {}, { gov: 0, reit: 0, ai: 0 }, [], [], null, 0, 0, {}]
     };
   }
 
@@ -237,7 +250,16 @@ window.VibeCode.Storage = (function () {
         holdings: (Array.isArray(p.vk) && p.vk[0] && typeof p.vk[0] === 'object') ? p.vk[0] : {},
         realizedProfit: (Array.isArray(p.vk) && Number(p.vk[1])) || 0,
         tradesCount: (Array.isArray(p.vk) && Number(p.vk[2])) || 0,
-        dividendsEarned: (Array.isArray(p.vk) && Number(p.vk[3])) || 0
+        dividendsEarned: (Array.isArray(p.vk) && Number(p.vk[3])) || 0,
+        cryptoHoldings: (Array.isArray(p.vk) && p.vk[4] && typeof p.vk[4] === 'object') ? p.vk[4] : {},
+        bonds: (Array.isArray(p.vk) && p.vk[5] && typeof p.vk[5] === 'object') ? p.vk[5] : { gov: 0, reit: 0, ai: 0 },
+        positions: (Array.isArray(p.vk) && Array.isArray(p.vk[6])) ? p.vk[6] : [],
+        vcDeals: (Array.isArray(p.vk) && Array.isArray(p.vk[7])) ? p.vk[7] : [],
+        ipoTicker: (Array.isArray(p.vk) && p.vk[8] && typeof p.vk[8] === 'object') ? p.vk[8] : null,
+        ariaFund: (Array.isArray(p.vk) && Number(p.vk[9])) || 0,
+        ariaAutoTrade: !!(Array.isArray(p.vk) && p.vk[10]),
+        ariaHoldings: (Array.isArray(p.vk) && p.vk[11] && typeof p.vk[11] === 'object') ? p.vk[11] : {},
+        ariaLogs: []
       }
     };
   }

@@ -275,7 +275,7 @@ window.VibeCode.Views = (function () {
     }
 
     const mergeNav = document.querySelector('#bottomNav [data-tab="merge"]');
-    if (mergeNav) mergeNav.classList.toggle('locked-tab', stage < 4);
+    if (mergeNav) mergeNav.classList.remove('locked-tab');
 
     if (window.VibeCode.EventsUI) {
       window.VibeCode.EventsUI.renderEventBar();
@@ -477,11 +477,17 @@ window.VibeCode.Views = (function () {
     const cp2 = !!s.claimedCheckpoints[`s${s.sprint}_cp2`];
 
     const subBar = `
-      <div class="subtabs" style="grid-template-columns:1fr 1fr">
+      <div class="subtabs" style="grid-template-columns:1fr 1fr 1fr">
         <button class="subtab ${mergeSub === 'pr' ? 'active' : ''}" data-msub="pr">⑂ Pull Request</button>
         <button class="subtab ${mergeSub === 'roadmap' ? 'active' : ''}" data-msub="roadmap">🗺️ Roadmap</button>
+        <button class="subtab ${mergeSub === 'stock' ? 'active' : ''}" data-msub="stock">📈 VibeStock</button>
       </div>
     `;
+
+    if (mergeSub === 'stock' && window.VibeCode.StockUI) {
+      el.innerHTML = subBar + window.VibeCode.StockUI.renderHtml();
+      return;
+    }
 
     if (mergeSub === 'roadmap' && window.VibeCode.RoadmapView) {
       el.innerHTML = subBar + window.VibeCode.RoadmapView.renderHtml();
@@ -800,10 +806,8 @@ window.VibeCode.Views = (function () {
   }
 
   function switchTab(tabId) {
-    if (tabId === 'merge' && Eco().getUnlockedStage() < 4) {
-      const en = S().lang === 'en';
-      showToast(en ? '🔒 Reach 1,500 Total Lines to unlock Merge PR & Roadmap!' : '🔒 Đạt 1,500 tổng Lines để mở khóa Merge PR & Roadmap!');
-      return;
+    if (tabId === 'merge' && Eco().getUnlockedStage() < 4 && mergeSub !== 'stock') {
+      mergeSub = 'stock';
     }
     activeTab = tabId;
     document.querySelectorAll('.tab-panel').forEach(p => {
@@ -813,6 +817,11 @@ window.VibeCode.Views = (function () {
       b.classList.toggle('active', b.dataset.tab === tabId);
     });
     renderActiveSubView();
+  }
+
+  function openMergeSub(subId) {
+    mergeSub = subId || 'stock';
+    switchTab('merge');
   }
 
   function renderActiveSubView() {
@@ -1002,6 +1011,10 @@ window.VibeCode.Views = (function () {
       const msubBtn = e.target.closest('[data-msub]');
       if (msubBtn) { mergeSub = msubBtn.dataset.msub; renderMerge(); return; }
 
+      if (window.VibeCode.StockUI && window.VibeCode.StockUI.handleWorkspaceClick(e)) {
+        return;
+      }
+
       if (e.target.closest('#btnDoMerge')) {
         openMergeConfirmModal();
         return;
@@ -1132,6 +1145,8 @@ window.VibeCode.Views = (function () {
     updateHudOnly,
     refreshLiveValues,
     renderBacklog,
+    renderMerge,
+    openMergeSub,
     renderAll,
     applyProgressiveVisibility,
     onStageUnlocked,

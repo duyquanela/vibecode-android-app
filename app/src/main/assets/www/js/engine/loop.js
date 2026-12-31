@@ -3,6 +3,7 @@ window.VibeCode = window.VibeCode || {};
 
 window.VibeCode.Loop = (function () {
   let lastTs = 0;
+  let running = false;
   let saveAcc = 0;
   let logAcc = 0;
   let autoTapAcc = 0;
@@ -10,6 +11,7 @@ window.VibeCode.Loop = (function () {
   let aiBotAcc = 0;
   let holdTapAcc = 0;
   let eventAcc = 0;
+  let achAcc = 0;
   let uiAcc = 0;
   let isHoldingWrite = false;
   let onTickCallbacks = [];
@@ -31,10 +33,11 @@ window.VibeCode.Loop = (function () {
     const Eco = window.VibeCode.Economy;
     const Pres = window.VibeCode.Prestige;
 
-    s.stats.playSeconds += dt;
+    s.stats.playSeconds = Math.max(0, Number(s.stats.playSeconds) || 0) + dt;
 
-    // 1. Recursive VibeSystems & Auto production
+    // 1. Recursive VibeSystems, Live Shipped Products & Auto production
     Eco.tickVibeSystems(dt);
+    if (Eco.tickProducts) Eco.tickProducts(dt);
     const autoRate = Eco.getAutoRate();
     if (autoRate > 0) Eco.addLines(autoRate * dt);
 
@@ -51,16 +54,7 @@ window.VibeCode.Loop = (function () {
     if ((s.cleanCodeTimer || 0) > 0) s.cleanCodeTimer = Math.max(0, s.cleanCodeTimer - dt);
     if ((s.refactorCd || 0) > 0) s.refactorCd = Math.max(0, s.refactorCd - dt);
 
-    // 3. Hearts regeneration (1 heart every 180s up to 3)
-    if (s.hearts < 3) {
-      s.heartTimer = (s.heartTimer || 0) + dt;
-      if (s.heartTimer >= 180) {
-        s.heartTimer -= 180;
-        s.hearts = Math.min(3, s.hearts + 1);
-      }
-    } else {
-      s.heartTimer = 0;
-    }
+    // 3. Quiz / Clean Code & Refactor timers handled above (Learn Hearts stamina removed for 3-currency focus)
 
     // 4. Auto-Tap boost + Code Bot passive auto-tap + AI Hover-Bot 8s harvest
     if (s.boostTimers.auto_tap > 0) {
@@ -108,9 +102,10 @@ window.VibeCode.Loop = (function () {
       }
     }
 
-    // 6. Periodic System Logs & Clickable Bugs (every ~3.8s, only once Logs unlocked)
+    // 6. Periodic System Logs & Clickable Bugs (cadence accelerates under Spaghetti Tech Debt!)
     logAcc += dt;
-    if (logAcc >= 3.8) {
+    const logStep = (Eco.getTechDebtInfo && Eco.getTechDebtInfo().logInterval) || 3.8;
+    if (logAcc >= logStep) {
       logAcc = 0;
       if (window.VibeCode.Logs && Eco.getUnlockedStage() >= 1) window.VibeCode.Logs.emitRandom();
     }
@@ -124,7 +119,8 @@ window.VibeCode.Loop = (function () {
       window.VibeCode.Progression.tickAssistant(dt);
     }
     eventAcc += dt;
-    if (eventAcc >= 45) {
+    const evStep = (s.techDebt || 0) >= 70 ? 28 : 45;
+    if (eventAcc >= evStep) {
       eventAcc = 0;
       if (window.VibeCode.EventsUI && Eco.getUnlockedStage() >= 3) window.VibeCode.EventsUI.spawnPeriodicEvent();
     }
@@ -134,17 +130,31 @@ window.VibeCode.Loop = (function () {
     if (window.VibeCode.PomodoroUI) {
       window.VibeCode.PomodoroUI.tick(dt);
     }
-    if (window.VibeCode.StockUI) {
-      window.VibeCode.StockUI.tick(dt);
-    }
     if (window.VibeCode.AriaExtras) {
       window.VibeCode.AriaExtras.tick(dt);
     }
 
-    // 8. PR Checkpoints
+    // 8. PR Checkpoints & Dev Achievements
     const cps = Pres.checkCheckpoints();
     if (cps.length && window.VibeCode.Views) {
       cps.forEach(msg => window.VibeCode.Views.showToast(msg));
+    }
+
+    achAcc += dt;
+    if (achAcc >= 2.0) {
+      achAcc = 0;
+      if (Eco.checkAchievements) {
+        const unlocked = Eco.checkAchievements();
+        if (unlocked.length && window.VibeCode.Views) {
+          const en = s.lang === 'en';
+          if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
+          unlocked.forEach(a => {
+            window.VibeCode.Views.showToast(
+              `🏅 ${en ? 'Badge' : 'Thành tựu'}: ${a.icon} ${en ? a.nameEn : a.nameVi} (+2% Global)`
+            );
+          });
+        }
+      }
     }
 
     // 9. Auto-save every 5s
@@ -167,7 +177,12 @@ window.VibeCode.Loop = (function () {
   }
 
   function start() {
+    if (running) return;
+    running = true;
     lastTs = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) lastTs = 0;
+    });
     requestAnimationFrame(tick);
   }
 

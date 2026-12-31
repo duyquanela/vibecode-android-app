@@ -28,56 +28,91 @@ window.VibeCode.ExtraData = (function () {
     }
   ];
 
-  // 2. 5-Second Intern PR Review Mini-Game Pool (Approve vs Request Changes)
+  // 2. Tiered Intern/Senior/Architect PR Review Mini-Game Pool (Approve vs Request Changes)
   const PR_REVIEWS = [
     {
-      author: 'intern-bot', branch: 'feat/auth-login',
+      tier: 1, author: 'intern-bot', branch: 'feat/auth-login',
       code: 'if (password == "123456") {\n  grantAdminAccess(user);\n}',
       shouldApprove: false,
       reasonVi: 'Hardcode mật khẩu "123456" — lỗ hổng bảo mật cực nghiêm trọng!',
       reasonEn: 'Hardcoded password "123456" — critical security vulnerability!'
     },
     {
-      author: 'junior-dev', branch: 'fix/infinite-speed',
+      tier: 1, author: 'junior-dev', branch: 'fix/infinite-speed',
       code: 'while (true) {\n  fetch("/api/users");\n}',
       shouldApprove: false,
       reasonVi: 'Vòng lặp vô tận gọi API sẽ đánh sập server trong 2 giây!',
       reasonEn: 'Infinite loop hammering the API will DDoS your own server!'
     },
     {
-      author: 'senior-bot', branch: 'feat/safe-format',
+      tier: 1, author: 'senior-bot', branch: 'feat/safe-format',
       code: 'function safeAdd(a, b) {\n  return (Number(a) || 0) + (Number(b) || 0);\n}',
       shouldApprove: true,
       reasonVi: 'Code sạch, an toàn, tránh lỗi NaN — LGTM!',
       reasonEn: 'Clean, defensive, avoids NaN — LGTM!'
     },
     {
-      author: 'vibe-ai', branch: 'chore/cleanup',
+      tier: 1, author: 'vibe-ai', branch: 'chore/cleanup',
       code: 'exec("rm -rf / --no-preserve-root");\nconsole.log("Disk freed 100%!");',
       shouldApprove: false,
       reasonVi: 'AI vừa đòi xóa sạch cả hệ điều hành server! Reject ngay!',
       reasonEn: 'AI tried to wipe the entire server OS! Reject immediately!'
     },
     {
-      author: 'mid-dev', branch: 'perf/memoize',
+      tier: 2, author: 'mid-dev', branch: 'perf/memoize',
       code: 'const cache = new Map();\nexport const getCached = (k, fn) =>\n  cache.has(k) ? cache.get(k) : cache.set(k, fn()).get(k);',
       shouldApprove: true,
       reasonVi: 'Memoize chuẩn chỉ bằng Map, giảm tải CPU — Approve!',
       reasonEn: 'Clean Map memoization reducing CPU load — Approve!'
     },
     {
-      author: 'intern-bot', branch: 'feat/sql-search',
+      tier: 2, author: 'intern-bot', branch: 'feat/sql-search',
       code: 'db.query("SELECT * FROM users WHERE name = \'" + req.query.q + "\'");',
       shouldApprove: false,
       reasonVi: 'Nối chuỗi thẳng vào SQL -> Dính lỗ hổng SQL Injection!',
       reasonEn: 'Raw string concatenation in SQL -> Classic SQL Injection!'
     },
     {
-      author: 'lead-ai', branch: 'fix/null-guard',
+      tier: 2, author: 'lead-ai', branch: 'fix/null-guard',
       code: 'const email = user?.profile?.email ?? "guest@vibecode.dev";',
       shouldApprove: true,
       reasonVi: 'Dùng Optional Chaining & Nullish Coalescing quá mượt — Approve!',
       reasonEn: 'Safe Optional Chaining & Nullish Coalescing — Approve!'
+    },
+    {
+      tier: 2, author: 'junior-dev', branch: 'chore/debug-auth',
+      code: 'logger.info("Login request", {\n  userId: req.user.id,\n  jwt: req.headers.authorization\n});',
+      shouldApprove: false,
+      reasonVi: 'Ghi thẳng JWT Authorization token vào log Production — lộ phiên đăng nhập!',
+      reasonEn: 'Logging raw JWT Authorization headers in Production leaks active sessions!'
+    },
+    {
+      tier: 2, author: 'senior-dev', branch: 'perf/parallel-io',
+      code: 'const [profile, perms] = await Promise.all([\n  fetchProfile(id),\n  fetchPermissions(id)\n]);',
+      shouldApprove: true,
+      reasonVi: 'Chạy song song 2 I/O độc lập bằng Promise.all giúp giảm 50% latency — LGTM!',
+      reasonEn: 'Parallelizing independent I/O with Promise.all cuts latency in half — LGTM!'
+    },
+    {
+      tier: 3, author: 'staff-bot', branch: 'feat/stripe-charge',
+      code: 'await stripe.charges.create(\n  { amount, currency: "usd" },\n  { idempotencyKey: order.id }\n);',
+      shouldApprove: true,
+      reasonVi: 'Truyền Idempotency-Key chống trừ tiền 2 lần khi mạng retry — chuẩn Production!',
+      reasonEn: 'Using an Idempotency-Key prevents duplicate charges on network retries — solid!'
+    },
+    {
+      tier: 3, author: 'vibe-ai', branch: 'feat/export-all',
+      code: 'app.get("/export", async (req, res) => {\n  const all = await db.query("SELECT * FROM events"); // 50M rows\n  res.json(all);\n});',
+      shouldApprove: false,
+      reasonVi: 'Query không phân trang/stream trên bảng 50 triệu dòng sẽ gây OOM sập server!',
+      reasonEn: 'Unbounded SELECT * on a 50M-row table without streaming/pagination causes instant OOM!'
+    },
+    {
+      tier: 3, author: 'mid-dev', branch: 'feat/webhook',
+      code: 'app.post("/webhook/pay", (req, res) => {\n  if (req.body.paid) unlockPro(req.body.userId);\n  res.sendStatus(200);\n});',
+      shouldApprove: false,
+      reasonVi: 'Không xác thực chữ ký HMAC webhook — bất kỳ ai cũng giả mạo gói Pro được!',
+      reasonEn: 'Missing HMAC webhook signature verification — anyone can spoof paid Pro upgrades!'
     }
   ];
 
@@ -175,10 +210,10 @@ window.VibeCode.ExtraData = (function () {
     }
   ];
 
-  // 8. Spot-the-Bug Diff Challenges (click the exact buggy line in real code!)
+  // 8. Tiered & Language-Aware Spot-the-Bug Diff Challenges (Tier 1: Junior, Tier 2: Senior, Tier 3: Architect)
   const CODE_BUG_DIFFS = [
     {
-      author: 'junior-dev', file: 'auth/login.js',
+      tier: 1, langs: ['javascript', 'nodejs', 'express'], author: 'junior-dev', file: 'auth/login.js',
       lines: [
         'function checkAdmin(user) {',
         '  if (!user) return false;',
@@ -192,7 +227,7 @@ window.VibeCode.ExtraData = (function () {
       reasonEn: 'Line 3 uses assignment "=" instead of "===" — grants Admin to everyone!'
     },
     {
-      author: 'vibe-ai', file: 'api/fetchUser.js',
+      tier: 1, langs: ['javascript', 'typescript', 'react'], author: 'vibe-ai', file: 'api/fetchUser.js',
       lines: [
         'async function loadProfile(id) {',
         '  const res = fetch("/api/users/" + id);',
@@ -206,7 +241,7 @@ window.VibeCode.ExtraData = (function () {
       reasonEn: 'Line 2 misses "await" before fetch() — calling res.json() on a Promise crashes!'
     },
     {
-      author: 'intern-bot', file: 'utils/sum.js',
+      tier: 1, langs: ['javascript', 'gamedev', 'csharp'], author: 'intern-bot', file: 'utils/sum.js',
       lines: [
         'function sumScores(arr) {',
         '  let total = 0;',
@@ -222,7 +257,49 @@ window.VibeCode.ExtraData = (function () {
       reasonEn: 'Line 3 Off-by-one bug: i <= arr.length reads undefined and produces NaN!'
     },
     {
-      author: 'junior-dev', file: 'db/search.js',
+      tier: 1, langs: ['python', 'learnai'], author: 'intern-bot', file: 'billing/discount.py',
+      lines: [
+        'def apply_discount(price, pct):',
+        '    if pct < 0 or pct > 100:',
+        '        raise ValueError("Invalid")',
+        '    final = price * (1 - pct / 100)',
+        '    print(final)'
+      ],
+      bugLine: 4,
+      fixedLine: '    return final',
+      reasonVi: 'Dòng 5 chỉ print(final) mà quên "return final" → hàm luôn trả về None!',
+      reasonEn: 'Line 5 prints instead of returning final — function always returns None!'
+    },
+    {
+      tier: 1, langs: ['html', 'css'], author: 'intern-bot', file: 'styles/modal.css',
+      lines: [
+        '.modal-overlay {',
+        '  position: fixed;',
+        '  inset: 0;',
+        '  z-index: -1;',
+        '  background: rgba(0, 0, 0, 0.7);',
+        '}'
+      ],
+      bugLine: 3,
+      fixedLine: '  z-index: 100;',
+      reasonVi: 'Dòng 4 đặt z-index: -1 khiến modal bị chìm hẳn ra sau nền trang!',
+      reasonEn: 'Line 4 sets z-index: -1, pushing the modal behind the entire page!'
+    },
+    {
+      tier: 1, langs: ['sql'], author: 'junior-dev', file: 'db/cleanup.sql',
+      lines: [
+        '-- Remove inactive test accounts',
+        'BEGIN TRANSACTION;',
+        'DELETE FROM users;',
+        'COMMIT;'
+      ],
+      bugLine: 2,
+      fixedLine: 'DELETE FROM users WHERE is_test = 1 AND active = 0;',
+      reasonVi: 'Dòng 3 chạy DELETE FROM users thiếu mệnh đề WHERE — bay sạch toàn bộ người dùng Production!',
+      reasonEn: 'Line 3 runs DELETE FROM users with no WHERE clause — wipes every user in Production!'
+    },
+    {
+      tier: 2, langs: ['sql', 'nodejs', 'express'], author: 'junior-dev', file: 'db/search.js',
       lines: [
         'app.get("/search", async (req, res) => {',
         '  const q = req.query.q || "";',
@@ -237,7 +314,7 @@ window.VibeCode.ExtraData = (function () {
       reasonEn: 'Line 3 interpolates user input directly into SQL — classic SQL Injection!'
     },
     {
-      author: 'vibe-ai', file: 'components/Timer.jsx',
+      tier: 2, langs: ['react', 'javascript', 'typescript'], author: 'vibe-ai', file: 'components/Timer.jsx',
       lines: [
         'function useTicker(onTick) {',
         '  useEffect(() => {',
@@ -251,21 +328,60 @@ window.VibeCode.ExtraData = (function () {
       reasonEn: 'Line 3 starts setInterval without a cleanup return — causes a memory leak!'
     },
     {
-      author: 'intern-bot', file: 'billing/discount.py',
+      tier: 2, langs: ['typescript'], author: 'mid-dev', file: 'core/parse.ts',
       lines: [
-        'def apply_discount(price, pct):',
-        '    if pct < 0 or pct > 100:',
-        '        raise ValueError("Invalid")',
-        '    final = price * (1 - pct / 100)',
-        '    print(final)'
+        'function getUserEmail(payload: any): string {',
+        '  const data = JSON.parse(payload);',
+        '  return data.user.email.toLowerCase();',
+        '}'
       ],
-      bugLine: 4,
-      fixedLine: '    return final',
-      reasonVi: 'Dòng 5 chỉ print(final) mà quên "return final" → hàm luôn trả về None!',
-      reasonEn: 'Line 5 prints instead of returning final — function always returns None!'
+      bugLine: 2,
+      fixedLine: '  return (data?.user?.email ?? "").toLowerCase();',
+      reasonVi: 'Dòng 3 truy cập sâu data.user.email không kiểm tra null/optional chaining — nổ TypeError ngay khi thiếu trường!',
+      reasonEn: 'Line 3 accesses nested data.user.email without optional chaining — throws TypeError on missing fields!'
     },
     {
-      author: 'mid-dev', file: 'cache/clone.js',
+      tier: 2, langs: ['java'], author: 'mid-dev', file: 'auth/TokenCheck.java',
+      lines: [
+        'boolean isValidRole(String role) {',
+        '  if (role == null) return false;',
+        '  return role == "ADMIN";',
+        '}'
+      ],
+      bugLine: 2,
+      fixedLine: '  return "ADMIN".equals(role);',
+      reasonVi: 'Dòng 3 so sánh String trong Java bằng "==" (so địa chỉ bộ nhớ) thay vì .equals()!',
+      reasonEn: 'Line 3 compares Java Strings with "==" (reference equality) instead of .equals()!'
+    },
+    {
+      tier: 2, langs: ['swift'], author: 'mid-dev', file: 'ios/ProfileView.swift',
+      lines: [
+        'func loadAvatar(urlStr: String) -> URL {',
+        '  let trimmed = urlStr.trimmingCharacters(in: .whitespaces)',
+        '  return URL(string: trimmed)!',
+        '}'
+      ],
+      bugLine: 2,
+      fixedLine: '  return URL(string: trimmed) ?? defaultAvatarURL',
+      reasonVi: 'Dòng 3 dùng force-unwrap "!" trên URL(string:) — chuỗi URL lỗi sẽ crash app iOS ngay lập tức!',
+      reasonEn: 'Line 3 force-unwraps URL(string:) with "!" — malformed input crashes the iOS app!'
+    },
+    {
+      tier: 2, langs: ['cpp', 'gamedev'], author: 'mid-dev', file: 'engine/buffer.cpp',
+      lines: [
+        'int* makeBuffer(int n) {',
+        '  int buf[64];',
+        '  buf[0] = n;',
+        '  return buf;',
+        '}'
+      ],
+      bugLine: 3,
+      fixedLine: '  return new int[64]{n}; // or std::vector<int>',
+      reasonVi: 'Dòng 4 trả về con trỏ tới mảng stack cục bộ (dangling pointer) → Undefined Behavior ngay khi thoát hàm!',
+      reasonEn: 'Line 4 returns a pointer to a local stack array (dangling pointer) — instant Undefined Behavior!'
+    },
+    {
+      tier: 2, langs: ['javascript', 'typescript'], author: 'mid-dev', file: 'cache/clone.js',
       lines: [
         'function addTax(order) {',
         '  const copy = order;',
@@ -279,7 +395,22 @@ window.VibeCode.ExtraData = (function () {
       reasonEn: 'Line 2 copies by reference, mutating the original order object unexpectedly!'
     },
     {
-      author: 'vibe-ai', file: 'server/retry.js',
+      tier: 2, langs: ['nodejs', 'sql', 'python'], author: 'mid-dev', file: 'orders/list.js',
+      lines: [
+        'async function enrichOrders(orders) {',
+        '  for (const o of orders) {',
+        '    o.user = await db.findUserById(o.userId);',
+        '  }',
+        '  return orders;',
+        '}'
+      ],
+      bugLine: 2,
+      fixedLine: '  const users = await db.findUsersByIds(orders.map(o => o.userId)); // batch!',
+      reasonVi: 'Dòng 3 dính lỗi kinh điển N+1 Query — 1,000 đơn hàng bắn 1,000 truy vấn DB tuần tự!',
+      reasonEn: 'Line 3 causes a classic N+1 Query problem — 1,000 orders fire 1,000 sequential DB queries!'
+    },
+    {
+      tier: 2, langs: ['javascript', 'nodejs', 'vibecoding'], author: 'vibe-ai', file: 'server/retry.js',
       lines: [
         'async function retryFetch(url) {',
         '  while (true) {',
@@ -292,7 +423,65 @@ window.VibeCode.ExtraData = (function () {
       fixedLine: '  for (let tries = 0; tries < 3; tries++) {',
       reasonVi: 'Dòng 2 lặp while (true) không giới hạn số lần thử → tự DDoS khi API lỗi!',
       reasonEn: 'Line 2 unbounded while (true) loop retries forever — self-DDoS on failure!'
+    },
+    {
+      tier: 3, langs: ['sql', 'nodejs', 'java', 'csharp'], author: 'senior-ai', file: 'payments/withdraw.js',
+      lines: [
+        'async function withdraw(userId, amount) {',
+        '  const bal = await db.getBalance(userId);',
+        '  if (bal < amount) throw new Error("Low");',
+        '  await db.setBalance(userId, bal - amount);',
+        '}'
+      ],
+      bugLine: 3,
+      fixedLine: '  await db.query("UPDATE wallets SET bal = bal - ? WHERE id = ? AND bal >= ?", [amount, userId, amount]);',
+      reasonVi: 'Dòng 4 dính Race Condition (Double-Spend): 2 request song song đều vượt qua check rồi rút gấp đôi tiền!',
+      reasonEn: 'Line 4 has a Race Condition (Double-Spend): concurrent requests pass the check and overdraw!'
+    },
+    {
+      tier: 3, langs: ['nodejs', 'express', 'typescript'], author: 'staff-bot', file: 'server/hash.js',
+      lines: [
+        'app.post("/signup", (req, res) => {',
+        '  const salt = crypto.randomBytes(16).toString("hex");',
+        '  const hash = crypto.pbkdf2Sync(req.body.pw, salt, 600000, 64, "sha512");',
+        '  res.json({ ok: true, hash: hash.toString("hex") });',
+        '});'
+      ],
+      bugLine: 2,
+      fixedLine: '  const hash = await pbkdf2Async(req.body.pw, salt, 600000, 64, "sha512");',
+      reasonVi: 'Dòng 3 dùng pbkdf2Sync chặn đứng Node.js Event Loop — toàn bộ user khác bị treo!',
+      reasonEn: 'Line 3 calls synchronous pbkdf2Sync, blocking the Node.js Event Loop for all concurrent users!'
+    },
+    {
+      tier: 3, langs: ['nodejs', 'python', 'cpp', 'vibecoding'], author: 'vibe-ai', file: 'cache/hotKey.js',
+      lines: [
+        'async function getHotConfig() {',
+        '  let val = await redis.get("home_cfg");',
+        '  if (!val) { val = await db.heavyQuery(); await redis.set("home_cfg", val, "EX", 60); }',
+        '  return val;',
+        '}'
+      ],
+      bugLine: 2,
+      fixedLine: '  if (!val) val = await singleFlight("home_cfg", () => db.heavyQuery());',
+      reasonVi: 'Dòng 3 gây Cache Stampede: khi key hết hạn, 10,000 request đồng loạt đập thẳng vào DB!',
+      reasonEn: 'Line 3 triggers a Cache Stampede: on key expiry, thousands of requests slam the DB simultaneously!'
     }
+  ];
+
+  // 9. 12 Dev-Life Achievements (+2% permanent Global each + displayed on Dev Empire PNG Card!)
+  const ACHIEVEMENTS = [
+    { id: 'first_bug',       icon: '🐛', nameVi: 'First Blood',         nameEn: 'First Blood',         descVi: 'Diệt Bug đỏ đầu tiên trên System Logs',    descEn: 'Squash your first red Bug on System Logs',      check: (s) => (s.stats.bugsFixed || 0) >= 1 },
+    { id: 'friday_survivor', icon: '🚨', nameVi: 'Sống Sót Thứ 6 17h',  nameEn: 'Friday 5PM Survivor', descVi: 'Ứng cứu thành công 5 sự cố SEV-1',         descEn: 'Resolve 5 SEV-1 production outages',            check: (s) => (s.stats.sev1Saved || 0) >= 5 },
+    { id: 'clean_purist',    icon: '✨', nameVi: 'Clean Code Purist',   nameEn: 'Clean Code Purist',   descVi: 'Merge Pull Request khi Tech Debt = 0%',    descEn: 'Merge a Pull Request with 0% Tech Debt',        check: (s) => (s.stats.cleanMerges || 0) >= 1 },
+    { id: 'speed_typist',    icon: '⌨️', nameVi: 'Phím Cơ Thần Tốc',    nameEn: 'Speed Typist',        descVi: 'Đạt 60+ WPM ở chế độ Real Typing',         descEn: 'Reach 60+ WPM in Real Typing Mode',             check: (s) => (s.stats.bestWpm || 0) >= 60 },
+    { id: 'polyglot',        icon: '🌐', nameVi: 'Polyglot Dev',        nameEn: 'Polyglot Dev',        descVi: 'Ship Ticket khớp 5 ngôn ngữ khác nhau',    descEn: 'Ship Backlog tickets matching 5 languages',     check: (s) => Object.keys((s.stats && s.stats.matchedLangs) || {}).length >= 5 },
+    { id: 'deep_worker',     icon: '🍅', nameVi: 'Deep Worker',         nameEn: 'Deep Worker',         descVi: 'Hoàn thành 3 phiên Pomodoro Focus',        descEn: 'Complete 3 Pomodoro Focus sessions',            check: (s) => (s.stats.pomodoroDone || 0) >= 3 },
+    { id: 'code_reviewer',   icon: '👀', nameVi: 'Mắt Diều Hâu',        nameEn: 'Eagle Eye Reviewer',  descVi: 'Duyệt chuẩn 10 lần Review PR / Bug Diff',  descEn: 'Pass 10 PR Reviews or Spot-the-Bug diffs',      check: (s) => (s.stats.reviewsPassed || 0) >= 10 },
+    { id: 'ship_it',         icon: '🚀', nameVi: 'Ship It!',            nameEn: 'Ship It!',            descVi: 'Ra mắt 3 Sản phẩm phần mềm (Merge PR)',    descEn: 'Ship 3 Software Products via Merge PR',         check: (s) => (s.shippedProducts || []).length >= 3 },
+    { id: 'scholar',         icon: '🎓', nameVi: 'Học Giả Công Nghệ',   nameEn: 'Tech Scholar',        descVi: 'Đạt 2 Chứng Chỉ nghề nghiệp tại Learn',    descEn: 'Earn 2 Career Certificates in Learn',           check: (s) => Object.keys(s.certificates || {}).length >= 2 },
+    { id: 'breakthrough',    icon: '⚡', nameVi: 'Đột Phá Senior',      nameEn: 'Senior Breakthrough', descVi: 'Chạm mốc Chuyển Cấp 3 (Lv.30+)',           descEn: 'Reach Ascension 3 (Lv.30+)',                    check: (s) => (s.ascension || 0) >= 3 },
+    { id: 'clean_compile',   icon: '▶',  nameVi: 'Zero Warnings',       nameEn: 'Zero Warnings',       descVi: 'Chạy biên dịch thành công 5 file code',    descEn: 'Run 5 completed code files cleanly',            check: (s) => (s.stats.filesRun || 0) >= 5 },
+    { id: 'millionaire',     icon: '💎', nameVi: 'CLB 1 Triệu Dòng',    nameEn: '1M LOC Club',         descVi: 'Viết tổng cộng 1,000,000 Lines of Code',   descEn: 'Write 1,000,000 total Lines of Code',           check: (s) => (s.totalLines || 0) >= 1e6 }
   ];
 
   return {
@@ -304,6 +493,7 @@ window.VibeCode.ExtraData = (function () {
     SKILL_TREE,
     PRODUCTS,
     SPRINT_CONTRACTS,
-    CODE_BUG_DIFFS
+    CODE_BUG_DIFFS,
+    ACHIEVEMENTS
   };
 })();

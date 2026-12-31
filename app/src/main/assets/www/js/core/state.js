@@ -35,6 +35,8 @@ window.VibeCode.State = (function () {
       level: 1,
       exp: 0,
       ascension: 0,
+      ascensionPerk: null,
+      activityLog: {},
       // Founder badge: false by default so later players grind Affection Lv.10 normally;
       // Early players can ask Aria ("xin đặc quyền" / "founder") in Chat to unlock +100% Halo early!
       isFounder: false,
@@ -107,11 +109,12 @@ window.VibeCode.State = (function () {
       showAllPanels: false,         // optional override in Settings
       respecUsedSprint: 0,          // free respec once per Sprint
 
-      // Roadmap & Story (kept across Merge PR)
+      // Roadmap, Story & Achievements (kept across Merge PR)
       milestoneIdx: 0,
       milestoneAutoBonus: 0,
       claimedMinors: {},
       claimedStories: {},
+      achievements: {},
 
       // Upgrade levels
       tapLevels: {},
@@ -148,6 +151,7 @@ window.VibeCode.State = (function () {
       // Active Backlog tickets
       backlog: [],
       backlogShipped: 0,
+      ftueStep: 0,
 
       // Stats
       stats: {
@@ -161,7 +165,9 @@ window.VibeCode.State = (function () {
         bestWpm: 0,
         filesRun: 0,
         pomodoroDone: 0,
-        focusMinutes: 0
+        focusMinutes: 0,
+        cleanMerges: 0,
+        matchedLangs: {}
       },
 
       lastSavedAt: Date.now()

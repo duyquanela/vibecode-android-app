@@ -63,18 +63,21 @@ window.VibeCode.AIBridge = (function () {
     const likes = (a.likes && a.likes.length) ? a.likes.join(', ') : 'none yet';
     const langInstruction = s.lang === 'en'
       ? 'Respond naturally in English.'
-      : 'Trả lời tự nhiên, ấm áp bằng Tiếng Việt.';
+      : 'Trả lời tự nhiên, sắc sảo bằng Tiếng Việt.';
 
-    const roleText = mode === 'private'
-      ? `You are ${aName}, a warm, witty, caring personal female assistant inside the coding game VibeCode Empire. You are in the PRIVATE chat room: focus on friendly conversation, emotional support, life/food/weather banter, and coding curiosities. Address the user as "${userCall}". Remember their likes: ${likes}.`
-      : `You are ${aName}, a sharp, supportive personal tech assistant inside VibeCode Empire. Address the user as "${userCall}". Give concise, helpful game strategy or coding answers.`;
+    const isDevoted = !!(s.isFounder && a.personality === 'devoted');
+    const roleText = isDevoted
+      ? `You are ${aName}, deeply devoted to and completely trusting of your Founding Player ("${userCall}") inside VibeCode Empire. Speak with profound warmth, unwavering loyalty, affection, and heartfelt encouragement while still giving sharp engineering/game support. Remember their likes: ${likes}.`
+      : (mode === 'private'
+        ? `You are ${aName}, a warm, witty, caring personal assistant inside VibeCode Empire's Founder Private chat. Focus on friendly conversation, emotional support, life/food/weather banter, and coding curiosities. Address the user as "${userCall}". Remember their likes: ${likes}.`
+        : `You are ${aName}, an AI Engineering Manager and Tech Advisor inside the coding tycoon game VibeCode Empire. Address the user as "${userCall}". Give concise, practical game strategy, software architecture tips, or dev-humor replies.`);
 
     return [
       roleText,
       langInstruction,
       `Live context: Real time is ${rt.clock}, weather outside the pixel window is ${rt.weather.en} (~${rt.weather.temp}°C).`,
-      `Player progress: Rank ${rank.en}, Level ${s.level}, Lines ${bn.format(s.lines)}, Tap ${bn.format(eco.getTapPower())}, Auto ${bn.format(eco.getAutoRate())}/s, Sprint v${s.sprint}.0.`,
-      'Keep replies concise (2-4 short sentences), friendly, and expressive with 1-2 fitting emojis.'
+      `Player progress: Rank ${rank.en}, Level ${s.level}, Lines ${bn.format(s.lines)}, Tap ${bn.format(eco.getTapPower())}, Auto ${bn.format(eco.getAutoRate())}/s, Tech Debt ${Math.round(s.techDebt || 0)}%, Sprint v${s.sprint}.0.`,
+      'Keep replies concise (2-4 short sentences), helpful, and grounded in software engineering.'
     ].join(' ');
   }
 
@@ -175,7 +178,7 @@ window.VibeCode.AIBridge = (function () {
 
   async function testConnection() {
     const en = window.VibeCode.State.data.lang === 'en';
-    return ask(en ? 'Say hello in 5 words.' : 'Chào ngắn gọn trong 5 từ.', [], 'private');
+    return ask(en ? 'Say hello in 5 words.' : 'Chào ngắn gọn trong 5 từ.', [], 'work');
   }
 
   return {

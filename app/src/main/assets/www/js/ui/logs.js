@@ -51,12 +51,19 @@ window.VibeCode.Logs = (function () {
 
   function emitRandom() {
     const d = window.VibeCode.Data;
-    const bugChance = (window.VibeCode.Economy && window.VibeCode.Economy.getTechDebtInfo)
-      ? window.VibeCode.Economy.getTechDebtInfo().bugChance
-      : 0.32;
-    if (Math.random() < bugChance) {
+    const td = (window.VibeCode.Economy && window.VibeCode.Economy.getTechDebtInfo)
+      ? window.VibeCode.Economy.getTechDebtInfo()
+      : { bugChance: 0.32, cascadeChance: 0 };
+    if (Math.random() < td.bugChance) {
       const b = d.BUG_LOGS[Math.floor(Math.random() * d.BUG_LOGS.length)];
       appendLine(b.lvl, b.msg, true);
+      // Spaghetti Debt (>=70%): Cascading Failure spawns a second linked error!
+      if (td.cascadeChance && Math.random() < td.cascadeChance) {
+        setTimeout(() => {
+          const b2 = d.BUG_LOGS[Math.floor(Math.random() * d.BUG_LOGS.length)];
+          appendLine('FATAL', `[CASCADE] ${b2.msg}`, true);
+        }, 420);
+      }
     } else {
       const n = d.NORMAL_LOGS[Math.floor(Math.random() * d.NORMAL_LOGS.length)];
       appendLine(n.lvl, n.msg, false);

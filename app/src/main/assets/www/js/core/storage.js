@@ -34,6 +34,44 @@ window.VibeCode.Storage = (function () {
       const fresh = window.VibeCode.State.data;
       mergeDeep(fresh, parsed);
 
+      // Refund any Commits previously locked in retired VibeStock / VC / IPO assets
+      if (fresh.stocks && typeof fresh.stocks === 'object') {
+        const st = fresh.stocks;
+        let refund = 0;
+        Object.keys(st.holdings || {}).forEach(sym => {
+          const h = st.holdings[sym];
+          if (h && h.qty > 0) refund += Math.ceil(h.qty * Math.max(10, h.avg || 25));
+        });
+        Object.keys(st.cryptoHoldings || {}).forEach(sym => {
+          const h = st.cryptoHoldings[sym];
+          if (h && h.qty > 0) refund += Math.ceil(h.qty * Math.max(6, h.avg || 15));
+        });
+        const bondCosts = { gov: 25, reit: 100, ai: 350 };
+        Object.keys(bondCosts).forEach(bid => {
+          const cnt = (st.bonds && st.bonds[bid]) || 0;
+          if (cnt > 0) refund += cnt * bondCosts[bid];
+        });
+        (st.positions || []).forEach(p => { refund += Math.max(0, Math.floor(p.margin || 0)); });
+        (st.vcDeals || []).forEach(d => { refund += Math.max(0, Math.floor(d.cost || 0)); });
+        if ((st.ariaFund || 0) > 0) refund += Math.floor(st.ariaFund);
+        Object.keys(st.ariaHoldings || {}).forEach(sym => {
+          const h = st.ariaHoldings[sym];
+          if (h && h.qty > 0) refund += Math.ceil(h.qty * Math.max(10, h.avg || 20));
+        });
+        if (refund > 0) {
+          fresh.commits = (fresh.commits || 0) + refund;
+          st.holdings = {};
+          st.cryptoHoldings = {};
+          st.bonds = { gov: 0, reit: 0, ai: 0 };
+          st.positions = [];
+          st.vcDeals = [];
+          st.ariaFund = 0;
+          st.ariaHoldings = {};
+          st.ariaAutoTrade = false;
+          st.ipoTicker = null;
+        }
+      }
+
       const now = Date.now();
       const elapsedSec = Math.max(0, Math.floor((now - (fresh.lastSavedAt || now)) / 1000));
       const offLv = (fresh.techLevels && fresh.techLevels.offline_prod) || 0;
@@ -86,6 +124,7 @@ window.VibeCode.Storage = (function () {
       sa: s.showAllPanels ? 1 : 0,
       ru: s.respecUsedSprint || 0,
       bs: s.backlogShipped || 0,
+      ft: s.ftueStep || 0,
       h: s.hearts ?? 3,
       ap: s.activePath || 'frontend',
       ls: Object.keys(s.completedLessons || {}),
@@ -94,6 +133,8 @@ window.VibeCode.Storage = (function () {
       ma: s.milestoneAutoBonus || 0,
       cm: Object.keys(s.claimedMinors || {}),
       cs: Object.keys(s.claimedStories || {}),
+      ac: Object.keys(s.achievements || {}),
+      ml: Object.keys((s.stats && s.stats.matchedLangs) || {}),
       cc: Object.keys(s.claimedCheckpoints || {}),
       tu: stripZero(s.tapLevels),
       au: stripZero(s.autoLevels),
@@ -111,7 +152,8 @@ window.VibeCode.Storage = (function () {
         Math.round(s.stats.bestWpm || 0),
         s.stats.filesRun || 0,
         s.stats.pomodoroDone || 0,
-        Math.round(s.stats.focusMinutes || 0)
+        Math.round(s.stats.focusMinutes || 0),
+        s.stats.cleanMerges || 0
       ],
       ai: [
         a.name || 'Aria',
@@ -200,6 +242,7 @@ window.VibeCode.Storage = (function () {
       showAllPanels: !!p.sa,
       respecUsedSprint: Number(p.ru) || 0,
       backlogShipped: Number(p.bs) || 0,
+      ftueStep: Number(p.ft) || 0,
       hearts: p.h !== undefined ? Number(p.h) : 3,
       activePath: p.ap || 'frontend',
       completedLessons: arrToMap(p.ls),
@@ -208,6 +251,7 @@ window.VibeCode.Storage = (function () {
       milestoneAutoBonus: Number(p.ma) || 0,
       claimedMinors: arrToMap(p.cm),
       claimedStories: arrToMap(p.cs),
+      achievements: arrToMap(p.ac),
       claimedCheckpoints: arrToMap(p.cc),
       tapLevels: p.tu || {},
       autoLevels: p.au || {},
@@ -226,7 +270,9 @@ window.VibeCode.Storage = (function () {
         bestWpm: st[6] || 0,
         filesRun: st[7] || 0,
         pomodoroDone: st[8] || 0,
-        focusMinutes: st[9] || 0
+        focusMinutes: st[9] || 0,
+        cleanMerges: st[10] || 0,
+        matchedLangs: arrToMap(p.ml)
       },
       assistant: {
         name: ai[0] || 'Aria',

@@ -68,9 +68,12 @@ window.VibeCode.BotsUI = (function () {
     const canBuy = !maxed && S().commits >= cost;
 
     const html = `
-      <div class="aria-hero">
-        <div style="font-size:10.5px;color:var(--accent);font-weight:800">🤖 AI HOVER-BOT • Lv.${lv} / ${MAX_LV}</div>
-        <div style="font-size:11.5px;color:var(--text-dim);margin-top:4px">
+      <div class="aria-hero" style="padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <span style="font-size:11px;color:var(--accent);font-weight:800">🤖 AI HOVER-BOT • Lv.${lv} / ${MAX_LV}</span>
+          <button type="button" class="hint-dot-btn" data-hint-toggle="hint-ai-bot" title="${en ? 'About AI Hover-Bot' : 'Gợi ý AI Hover-Bot'}">?</button>
+        </div>
+        <div id="hint-ai-bot" class="hint-pop" hidden style="margin-bottom:0">
           ${en
             ? 'Your floating left-wing AI unit. Stabilizes Vibe Prompting hallucinations, supercharges VibeSystems, and harvests bonus Lines every 8s.'
             : 'Trợ thủ AI bay bên trái Aria. Giảm tỉ lệ ảo giác Vibe Prompting, tăng tốc dây chuyền VibeSystems và tự thu hoạch Lines mỗi 8 giây.'}
@@ -104,7 +107,7 @@ window.VibeCode.BotsUI = (function () {
 
       <div class="review-actions">
         <button id="btnBotVibeShortcut" class="act-btn" style="padding:9px">✨ Vibe Prompting</button>
-        <button id="btnSwitchToCodeBot" class="btn-sec" style="padding:9px">🤖 ${en ? 'Code Bot →' : 'Sang Code Bot →'}</button>
+        <button id="btnSwitchToCodeBot" class="btn-sec" style="padding:9px">🤖 ${en ? 'Switch to Code Bot →' : 'Chuyển sang Code Bot →'}</button>
       </div>
     `;
 
@@ -141,9 +144,12 @@ window.VibeCode.BotsUI = (function () {
     const canBuy = !maxed && S().commits >= cost;
 
     const html = `
-      <div class="aria-hero">
-        <div style="font-size:10.5px;color:var(--green);font-weight:800">🤖 CODE BOT • Lv.${lv} / ${MAX_LV}</div>
-        <div style="font-size:11.5px;color:var(--text-dim);margin-top:4px">
+      <div class="aria-hero" style="padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <span style="font-size:11px;color:var(--green);font-weight:800">🤖 CODE BOT • Lv.${lv} / ${MAX_LV}</span>
+          <button type="button" class="hint-dot-btn" data-hint-toggle="hint-code-bot" title="${en ? 'About Code Bot' : 'Gợi ý Code Bot'}">?</button>
+        </div>
+        <div id="hint-code-bot" class="hint-pop" hidden style="margin-bottom:0">
           ${en
             ? 'Your loyal right-wing mechanical coder! Permanently auto-taps WRITE_CODE() in the background and boosts every manual tap.'
             : 'Chiến hữu gõ code bên phải Aria! Tự động bấm WRITE_CODE() thụ động vĩnh viễn và tăng mạnh sức mạnh mỗi cú gõ tay.'}
@@ -175,7 +181,7 @@ window.VibeCode.BotsUI = (function () {
         </div>
       </div>
 
-      <button id="btnSwitchToAiBot" class="btn-sec" style="width:100%;padding:9px">← ${en ? 'Back to AI Hover-Bot' : 'Sang AI Hover-Bot'}</button>
+      <button id="btnSwitchToAiBot" class="btn-sec" style="width:100%;padding:9px">← ${en ? 'Back to AI Hover-Bot' : 'Quay lại AI Hover-Bot'}</button>
     `;
 
     Views().openModal('🤖 Code Bot', html);

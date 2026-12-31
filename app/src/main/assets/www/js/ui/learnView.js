@@ -35,10 +35,6 @@ window.VibeCode.LearnView = (function () {
   function openLessonQuiz(path, lesson) {
     const s = S();
     const en = s.lang === 'en';
-    if (s.hearts <= 0) {
-      Views().showToast(en ? '❤️ Out of Hearts! Wait or refill for 10₡.' : '❤️ Hết Tim! Chờ hồi hoặc nạp bằng 10₡.');
-      return;
-    }
     const qText = en ? lesson.qEn : lesson.qVi;
     const opts = (en && Array.isArray(lesson.optsEn)) ? lesson.optsEn : lesson.opts;
     const expRaw = en ? (lesson.expEn || '') : (lesson.expVi || '');
@@ -78,13 +74,10 @@ window.VibeCode.LearnView = (function () {
           document.getElementById('btnQuizOk').addEventListener('click', () => Views().closeModal());
           Views().renderAll();
         } else {
-          s.hearts = Math.max(0, s.hearts - 1);
           if (window.VibeCode.Audio) window.VibeCode.Audio.errorBuzz();
           btn.classList.add('wrong');
           btn.disabled = true;
-          Views().showToast(en ? `❌ Not quite! -1❤️ (${s.hearts}❤️ left)` : `❌ Sai rồi! -1❤️ (Còn ${s.hearts}❤️)`);
-          render();
-          if (s.hearts <= 0) Views().closeModal();
+          Views().showToast(en ? '❌ Not quite — try another answer!' : '❌ Chưa đúng — thử đáp án khác nhé!');
         }
       });
     });
@@ -100,9 +93,7 @@ window.VibeCode.LearnView = (function () {
 
     return `
       <div class="learn-top-strip">
-        <div class="learn-pill">❤️ <strong>${s.hearts}/3</strong>
-          ${s.hearts < 3 ? `<button class="mini-refill" id="btnRefillHeart">+1❤️ (10₡)</button>` : ''}
-        </div>
+        <div class="learn-pill">📚 <strong>${totalDone}/25</strong> ${en ? 'Lessons' : 'Bài học'}</div>
         <div class="learn-pill">🧠 <strong>+${totalDone * 3}%</strong> ${en ? 'Know.' : 'Kiến thức'}</div>
         <div class="learn-pill">🏅 <strong>${Object.keys(s.certificates || {}).length}/${paths.length}</strong> Certs</div>
       </div>
@@ -184,18 +175,21 @@ window.VibeCode.LearnView = (function () {
     return `
       <div class="info-card">
         <h3>
-          <span>◈ SYSTEM KERNEL — TECH STACK</span>
-          <span>🪙 ${s.coins} ${s.coins === 1 && en ? 'Tech Coin' : 'Tech Coins'}</span>
+          <span style="display:inline-flex;align-items:center;gap:5px">
+            ◈ SYSTEM KERNEL — TECH STACK
+            <button type="button" class="hint-dot-btn" data-hint-toggle="hint-tech-tree" title="${en ? 'How Tech Stack works' : 'Gợi ý Tech Stack'}">?</button>
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            🪙 ${s.coins}
+            <button id="btnRespecTree" class="btn-sec" style="white-space:nowrap;padding:3px 7px;font-size:10px" ${spentCoins > 0 ? '' : 'disabled'}>
+              🔄 ${en ? 'Respec' : 'Tẩy'} (${freeRespec ? (en ? 'Free' : '0₡') : '15₡'})
+            </button>
+          </span>
         </h3>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
-          <div style="font-size:11px;color:var(--text-dim)">
-            ${en
-              ? 'Tap nodes to upgrade permanently with Tech Coins (🪙). Kept across Merge PR!'
-              : 'Chạm từng nút để nâng cấp vĩnh viễn bằng Tech Coins (🪙). Giữ nguyên sau Merge PR!'}
-          </div>
-          <button id="btnRespecTree" class="btn-sec" style="white-space:nowrap;padding:5px 8px;font-size:10.5px" ${spentCoins > 0 ? '' : 'disabled'}>
-            🔄 ${en ? 'Respec' : 'Tẩy điểm'} (${freeRespec ? (en ? 'Free' : 'Miễn phí') : '15₡'})
-          </button>
+        <div id="hint-tech-tree" class="hint-pop" hidden>
+          ${en
+            ? 'Tap nodes to upgrade permanently with Tech Coins (🪙). Kept across Merge PR! Free Respec once per Sprint.'
+            : 'Chạm từng nút để nâng cấp vĩnh viễn bằng Tech Coins (🪙). Giữ nguyên sau Merge PR! Miễn phí tẩy điểm 1 lần/Sprint.'}
         </div>
         <div class="skill-tree-stage">
           <svg class="tree-svg" viewBox="0 0 300 412" preserveAspectRatio="none">${linesSvg}</svg>
@@ -426,19 +420,6 @@ window.VibeCode.LearnView = (function () {
         const p = Courses().PATHS.find(x => x.id === lesBtn.dataset.lessonPath);
         const l = p && p.lessons.find(x => x.id === lesBtn.dataset.lessonId);
         if (p && l) openLessonQuiz(p, l);
-        return;
-      }
-
-      if (e.target.closest('#btnRefillHeart')) {
-        const en = S().lang === 'en';
-        if (S().commits >= 10 && S().hearts < 3) {
-          S().commits -= 10;
-          S().hearts += 1;
-          if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
-          Views().renderAll();
-        } else {
-          Views().showToast(en ? 'Need 10₡ Commits to refill 1 Heart!' : 'Cần 10₡ Commits để nạp 1 Tim!');
-        }
         return;
       }
 

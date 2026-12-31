@@ -286,10 +286,16 @@ window.VibeCode.Audio = (function () {
     tone(587.33, 0.08, 'triangle', 0.18, 880);
   }
 
-  function keyClick(isCrit) {
+  const FLOW_NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+
+  function keyClick(isCrit, comboStep) {
     const pitch = 210 + Math.random() * 65;
     tone(pitch, 0.036, 'triangle', 0.18, pitch * 0.5);
     tone(1450 + Math.random() * 420, 0.016, 'square', 0.065, 720);
+    if (comboStep && comboStep > 0) {
+      const note = FLOW_NOTES[Math.min(FLOW_NOTES.length - 1, comboStep - 1)];
+      tone(note, 0.055, 'sine', 0.075, note * 1.03);
+    }
     if (isCrit) {
       setTimeout(() => tone(680, 0.12, 'triangle', 0.24, 1020), 22);
     }
@@ -300,9 +306,10 @@ window.VibeCode.Audio = (function () {
     setTimeout(() => tone(660, 0.10, 'triangle', 0.18, 880), 55);
   }
 
-  function bugFix() {
-    tone(520, 0.09, 'sawtooth', 0.16, 880);
-    setTimeout(() => tone(880, 0.13, 'triangle', 0.20, 1180), 65);
+  function bugFix(streak) {
+    const mult = 1 + Math.min(8, Math.max(0, streak || 0)) * 0.04;
+    tone(520 * mult, 0.09, 'sawtooth', 0.16, 880 * mult);
+    setTimeout(() => tone(880 * mult, 0.13, 'triangle', 0.20, 1180 * mult), 65);
   }
 
   function alarm() {
@@ -330,9 +337,16 @@ window.VibeCode.Audio = (function () {
     });
   }
 
+  function warmChime() {
+    [523.25, 659.25, 783.99, 987.77].forEach((f, idx) => {
+      setTimeout(() => tone(f, 0.26, 'sine', 0.14), idx * 65);
+    });
+  }
+
   return {
     unlock,
     confirmChime,
+    warmChime,
     keyClick,
     keyMiss,
     pomodoroBell,

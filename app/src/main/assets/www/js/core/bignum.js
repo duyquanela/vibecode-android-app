@@ -19,10 +19,10 @@ window.VibeCode.BigNum = (function () {
     const neg = num < 0;
     num = Math.abs(num);
     if (num < 1000) {
-      const val = num >= 100 ? Math.floor(num).toString()
-        : num >= 10 ? (Math.floor(num * 10) / 10).toString()
-        : (Math.floor(num * 100) / 100).toString();
-      return (neg ? '-' : '') + val;
+      const rounded = num >= 100 ? (Math.round(num * 10) / 10)
+        : num >= 10 ? (Math.round(num * 10) / 10)
+        : (Math.round(num * 100) / 100);
+      return (neg ? '-' : '') + rounded.toString();
     }
     const tier = Math.floor(Math.log10(num) / 3);
     if (tier < SUFFIXES.length) {
@@ -62,8 +62,10 @@ window.VibeCode.BigNum = (function () {
 
   function formatTime(sec) {
     sec = Math.max(0, Math.floor(safe(sec)));
-    const m = Math.floor(sec / 60);
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
+    if (h > 0) return `${h}h ${m.toString().padStart(2, '0')}m`;
     return `${m}m ${s.toString().padStart(2, '0')}s`;
   }
 

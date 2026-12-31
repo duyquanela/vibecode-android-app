@@ -2,7 +2,7 @@
 <html lang="vi" data-theme="github-dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0b0e14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,21 +25,18 @@
           <span class="rank-name" id="rankName">UNPAID INTERN</span>
         </div>
         <div class="hud-currencies">
-          <div class="curr-chip" title="Commits">
+          <div class="curr-chip" data-i18n-title="commitsTitle" title="Commits (₡) — Tài nguyên vận hành">
             <span class="curr-sym sym-commit">₡</span>
             <span id="hudCommits">0</span>
           </div>
-          <div class="curr-chip" title="Tech Coins (Prestige)">
+          <div class="curr-chip" data-i18n-title="coinsTitle" title="Tech Coins (🪙) — Tiền tệ Prestige vĩnh viễn">
             <span class="curr-sym sym-coin">🪙</span>
             <span id="hudCoins">0</span>
-          </div>
-          <div class="curr-chip" title="Streak">
-            <span class="curr-sym">🔥</span>
-            <span id="hudStreak">1</span>
           </div>
         </div>
         <div class="hud-actions">
           <span class="rt-clock" id="hudClock" data-i18n-title="clockTitle" title="Thời gian thực">🌙 00:00:00</span>
+          <button id="btnChatFab" class="icon-btn" data-i18n-title="chatFabTitle" title="Chat & Micro với Trợ Lý Aria">💬</button>
           <button id="btnStock" class="icon-btn" title="VibeStock — Sàn Cổ Phiếu IT">📈</button>
           <button id="btnPomodoro" class="icon-btn" data-i18n-title="pomodoroTitle" title="Chế độ Pomodoro Focus (25p làm việc / 5p nghỉ)">🍅</button>
           <button id="btnChill" class="icon-btn" data-i18n-title="chillTitle" title="Âm thanh Lo-Fi & Mưa">🎧</button>
@@ -74,6 +71,9 @@
     <main class="workspace">
       <!-- LEFT / PRIMARY PANEL: CODE EDITOR + DESK + LOGS -->
       <section id="tab-code" class="tab-panel active">
+        <!-- FTUE Starter Contract Strip (5 guided early steps, auto-hides when done) -->
+        <div class="ftue-strip" id="ftueStrip" hidden></div>
+
         <!-- Pixel Art 32-bit Dev Desk Evolution -->
         <div class="desk-card" id="deskCard">
           <div class="desk-header">
@@ -128,6 +128,9 @@
           <span class="write-badge" id="writeBtnGain">+1</span>
         </button>
 
+        <!-- Quick-Cast Active Skill Bar (1-tap Coffee / Refactor / Boosts / Stock) -->
+        <div class="quick-skill-bar" id="quickSkillBar"></div>
+
         <!-- Live System Log Console (Read Between The Logs & Click Bugs!) -->
         <div class="logs-box" id="logsBox">
           <div class="logs-header">
@@ -146,14 +149,8 @@
           <div class="backlog-strip" id="backlogStrip"></div>
         </div>
 
-        <!-- Active Boosts -->
-        <div class="section-block" id="boostsSection">
-          <div class="section-head">
-            <span>⚡ <span data-i18n="boostsTitle">BOOSTS</span></span>
-            <span class="section-meta" id="activeBoostStatus"></span>
-          </div>
-          <div class="boosts-list" id="boostsList"></div>
-        </div>
+        <!-- Compact Active Boost Indicator (only shown while a Boost is running; manage Boosts in Shop -> Boosts) -->
+        <div class="active-boost-strip" id="activeBoostStrip" hidden></div>
       </section>
 
       <!-- TAB 2: SHOP (TAP / AUTO / VIBESYSTEMS PREVIEW) -->
@@ -163,15 +160,15 @@
           <div class="buy-mode-group" id="buyModeGroup">
             <button class="mode-btn active" data-mode="1">x1</button>
             <button class="mode-btn" data-mode="10">x10</button>
-            <button class="mode-btn" data-mode="100">x100</button>
+            <button class="mode-btn" data-mode="25">x25</button>
             <button class="mode-btn" data-mode="max">MAX</button>
           </div>
         </div>
         <div class="subtabs subtabs-4" id="shopSubtabs">
-          <button class="subtab active" data-sub="tap">⌨️ Tap</button>
-          <button class="subtab" data-sub="auto">🖥️ Auto</button>
-          <button class="subtab" data-sub="vibe">♾️ VibeSys</button>
-          <button class="subtab" data-sub="boosts">⚡ Boosts</button>
+          <button class="subtab active" data-sub="tap">⌨️ Tap<span class="sub-dot" id="subDotTap" hidden></span></button>
+          <button class="subtab" data-sub="auto">🖥️ Auto<span class="sub-dot" id="subDotAuto" hidden></span></button>
+          <button class="subtab" data-sub="vibe">♾️ VibeSys<span class="sub-dot" id="subDotVibe" hidden></span></button>
+          <button class="subtab" data-sub="boosts">⚡ Boosts<span class="sub-dot" id="subDotBoosts" hidden></span></button>
         </div>
         <div id="shopList" class="cards-list"></div>
       </section>
@@ -225,12 +222,11 @@
     </nav>
   </div>
 
-  <!-- FLOATING MINI-CHAT WITH ASSISTANT ARIA + MICROPHONE -->
-  <button id="btnChatFab" class="chat-fab" data-i18n-title="chatFabTitle" title="Chat & Micro với Trợ Lý">💬</button>
+  <!-- ADVISOR CHAT DRAWER WITH MICROPHONE (opened via 💬 in top HUD; 🔒 Private unlocked for Founding Players only) -->
   <div id="ariaChatDrawer" class="chat-drawer" hidden>
     <div class="chat-drawer-head">
       <strong id="ariaChatTitle">👩‍💼 Aria</strong>
-      <div class="chat-mode-switch" id="chatModeSwitch">
+      <div class="chat-mode-switch" id="chatModeSwitch" hidden>
         <button class="cm-btn active" data-cmode="work">🏢 Việc</button>
         <button class="cm-btn" data-cmode="private">🔒 Riêng tư</button>
       </div>
@@ -240,10 +236,10 @@
       </div>
     </div>
     <div id="privateSubBar" class="private-subbar" hidden>
-      <span id="ariaAffectionTag">💗 Thân thiết Lv.1 (10%)</span>
+      <span id="ariaFounderVaultTag">🌟 Founder Private Vault</span>
       <div style="display:flex;gap:4px;align-items:center">
-        <button id="btnToggleIncognito" class="mini-btn" style="width:auto;padding:0 6px;font-size:9.5px" title="Không lưu dấu vết (tự xóa khi đóng)">💨</button>
-        <button id="btnPinSettings" class="mini-btn" title="Khóa Mã PIN Riêng Tư">🔐</button>
+        <button id="btnToggleIncognito" class="mini-btn" style="width:auto;padding:0 6px;font-size:9.5px" data-i18n-title="incognitoTitle" title="Không lưu dấu vết (tự xóa khi đóng)">💨</button>
+        <button id="btnPinSettings" class="mini-btn" data-i18n-title="pinLockTitle" title="Khóa Mã PIN Riêng Tư">🔐</button>
         <button id="btnClearPrivate" class="mini-btn" data-i18n-title="clearPrivateTitle" title="Xóa lịch sử nói chuyện riêng">🗑️</button>
       </div>
     </div>
@@ -260,8 +256,27 @@
     <div id="ariaQuickChips" class="chat-chips"></div>
     <div class="chat-input-row">
       <button id="btnAriaMic" class="mic-btn" data-i18n-title="micTitle" title="Nói qua Micro (Web Speech API)">🎙️</button>
-      <input id="ariaChatInput" class="chat-input" type="text" placeholder="Nói hoặc nhắn với Aria..."/>
+      <input id="ariaChatInput" class="chat-input" type="text" placeholder="Hỏi Aria hoặc bấm Micro..."/>
       <button id="btnAriaSend" class="send-btn">➤</button>
+    </div>
+  </div>
+
+  <!-- SECOND-SCREEN POMODORO FOCUS VIEW OVERLAY -->
+  <div id="focusCompanion" class="focus-companion" hidden>
+    <div class="focus-card">
+      <div class="focus-head">
+        <span id="focusPhaseBadge" class="focus-phase-badge phase-focus">🍅 DEEP FOCUS</span>
+        <button id="btnExitFocusView" type="button" class="btn-sec" style="padding:4px 9px;font-size:10.5px">✕ Exit View</button>
+      </div>
+      <div id="focusTimerBig" class="focus-timer-big">25:00</div>
+      <div id="focusDeskSlot" class="focus-desk-slot"></div>
+      <div id="focusAriaNote" class="focus-aria-note" hidden></div>
+      <div id="focusVaultStats" class="focus-vault-stats"></div>
+      <div class="focus-actions">
+        <button id="btnFocusLofi" type="button" class="btn-sec">🎧 Ambient</button>
+        <button id="btnFocusPause" type="button" class="act-btn">⏸ Pause</button>
+        <button id="btnFocusStop" type="button" class="btn-danger">■ Stop</button>
+      </div>
     </div>
   </div>
 
@@ -309,7 +324,6 @@
   <script defer src="js/ui/learnView.js"></script>
   <script defer src="js/ui/roadmapView.js"></script>
   <script defer src="js/ui/pomodoroUi.js"></script>
-  <script defer src="js/ui/stockUi.js"></script>
   <script defer src="js/ui/views.js"></script>
   <script defer src="js/main.js"></script>
 </body>

@@ -8,10 +8,11 @@ window.VibeCode.Editor = (function () {
   let fileReadyToRun = false;
   let consoleTimer = null;
 
-  // Real Typing Mode telemetry
+  // Real Typing Mode telemetry (+ Flow Combo streak!)
   let typingTimestamps = []; // timestamps of correct chars in last 12s
   let totalHits = 0;
   let totalMisses = 0;
+  let realStreak = 0;
   let lineHadError = false;
   let missFlash = false;
   let missTimer = null;
@@ -85,6 +86,13 @@ window.VibeCode.Editor = (function () {
     return { wpm, acc };
   }
 
+  function getFlowMult() {
+    if (realStreak >= 50) return 1.5;
+    if (realStreak >= 30) return 1.35;
+    if (realStreak >= 15) return 1.2;
+    return 1.0;
+  }
+
   function updateModeUi() {
     const real = isRealMode();
     if (modeBtn) {
@@ -95,7 +103,10 @@ window.VibeCode.Editor = (function () {
       statsEl.hidden = !real;
       if (real) {
         const st = getTypingStats();
-        statsEl.textContent = `${st.wpm} WPM • ${st.acc}%`;
+        const flow = getFlowMult();
+        const flowTag = flow > 1 ? ` • 🔥 x${flow}` : '';
+        statsEl.textContent = `${st.wpm} WPM • ${st.acc}%${flowTag}`;
+        statsEl.classList.toggle('flow-hot', flow > 1);
       }
     }
     if (runBtn) runBtn.hidden = !fileReadyToRun;
@@ -192,6 +203,7 @@ window.VibeCode.Editor = (function () {
     s.commits += bonusCommits;
     eco.reduceTechDebt(5);
     s.stats.filesRun = (s.stats.filesRun || 0) + 1;
+    if (eco.recordActivity) eco.recordActivity(2);
 
     fileReadyToRun = false;
     charPos = isRealMode() ? 0 : Math.min(fullText.length, 16);
@@ -202,6 +214,10 @@ window.VibeCode.Editor = (function () {
     if (consoleEl) {
       const outLines = (pack.runOutput || ['$ run', '✓ Exit code 0']).slice();
       outLines.push(`⚡ Clean Compile: +${bn.format(bonusLines)} Lines • +${bonusCommits}₡ • -5% Debt`);
+      if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode()) {
+        const aName = (s.assistant && s.assistant.name) || 'Aria';
+        outLines.push(`// ✨ Compiled with 100% trust & love — ${aName} 💖`);
+      }
       consoleEl.innerHTML = outLines.map(l => `<div>${escapeHtml(l)}</div>`).join('');
       consoleEl.hidden = false;
       clearTimeout(consoleTimer);
@@ -259,13 +275,15 @@ window.VibeCode.Editor = (function () {
     const matched = (expected === '\n' && key === 'Enter') || (expected !== '\n' && key === expected);
     if (matched) {
       totalHits += 1;
+      realStreak += 1;
       typingTimestamps.push(Date.now());
       const st = getTypingStats();
       if (st.wpm > (S().stats.bestWpm || 0) && typingTimestamps.length >= 10) {
         S().stats.bestWpm = st.wpm;
       }
 
-      const speedMult = (st.wpm >= 45 && st.acc >= 92) ? 3.0 : 2.2;
+      const flowMult = getFlowMult();
+      const speedMult = ((st.wpm >= 45 && st.acc >= 92) ? 3.0 : 2.2) * flowMult;
       const finishedCleanLine = (expected === '\n' && !lineHadError);
 
       charPos += 1;
@@ -288,12 +306,17 @@ window.VibeCode.Editor = (function () {
 
       renderCode();
       updateModeUi();
-      spawnFloat(res.gained, res.isCrit, false, finishedCleanLine ? `🎯 LINE CRIT +${window.VibeCode.BigNum.format(res.gained)}!` : null);
+      const popLbl = finishedCleanLine
+        ? `🎯 LINE CRIT +${window.VibeCode.BigNum.format(res.gained)}!`
+        : (realStreak === 15 || realStreak === 30 || realStreak === 50 ? `🔥 FLOW x${flowMult}!` : null);
+      spawnFloat(res.gained, res.isCrit || flowMult >= 1.35, false, popLbl);
       if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerTap(res.isCrit);
-      if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(res.isCrit);
+      const flowStep = realStreak >= 50 ? 6 : (realStreak >= 40 ? 5 : (realStreak >= 30 ? 4 : (realStreak >= 20 ? 3 : (realStreak >= 15 ? 2 : (realStreak >= 8 ? 1 : 0)))));
+      if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(res.isCrit, flowStep);
       if (window.VibeCode.Views) window.VibeCode.Views.updateHudOnly();
     } else {
       totalMisses += 1;
+      realStreak = 0;
       lineHadError = true;
       missFlash = true;
       clearTimeout(missTimer);
@@ -317,7 +340,8 @@ window.VibeCode.Editor = (function () {
       renderCode();
       spawnFloat(res.gained, res.isCrit, false);
       if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerTap(res.isCrit);
-      if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(res.isCrit);
+      const flowStep = realStreak >= 50 ? 6 : (realStreak >= 40 ? 5 : (realStreak >= 30 ? 4 : (realStreak >= 20 ? 3 : (realStreak >= 15 ? 2 : (realStreak >= 8 ? 1 : 0)))));
+      if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(res.isCrit, flowStep);
     } else {
       advanceCode(res.gained, res.isCrit, false);
     }
@@ -357,6 +381,7 @@ window.VibeCode.Editor = (function () {
     typingTimestamps = [];
     totalHits = 0;
     totalMisses = 0;
+    realStreak = 0;
     lineHadError = false;
     fileReadyToRun = false;
     charPos = isRealMode() ? 0 : Math.min(fullText.length, 24);

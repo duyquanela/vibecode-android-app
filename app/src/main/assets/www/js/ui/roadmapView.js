@@ -17,7 +17,10 @@ window.VibeCode.RoadmapView = (function () {
     const products = window.VibeCode.ExtraData.PRODUCTS || [];
     const shipped = Array.isArray(s.shippedProducts) ? s.shippedProducts : [];
     const activeUsers = eco.getActiveUsers();
+    const sla = eco.getProductSlaInfo ? eco.getProductSlaInfo() : { status: 'healthy', uptime: '99.99%' };
+    const prodCpm = eco.getProductCommitsPerMin ? eco.getProductCommitsPerMin() : 0;
     const openCount = minors.filter(x => !(s.claimedMinors && s.claimedMinors[x.id])).length;
+    const slaColor = sla.status === 'outage' ? 'var(--red)' : (sla.status === 'degraded' ? 'var(--yellow)' : 'var(--green)');
 
     return `
       <div class="pr-card">
@@ -26,30 +29,39 @@ window.VibeCode.RoadmapView = (function () {
           <span class="pr-branch">⑂ main</span>
         </div>
 
-        <!-- SHIPPED SOFTWARE PRODUCTS (TYCOON EMPIRE SHELF) -->
+        <!-- SHIPPED SOFTWARE PRODUCTS (LIVE TYCOON PORTFOLIO) -->
         <div class="roadmap-milestone">
-          <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
             <div>
               <div style="font-size:10px;color:var(--green);font-weight:800">🚀 ${en ? 'SHIPPED PRODUCTS PORTFOLIO' : 'DANH MỤC SẢN PHẨM ĐÃ RA MẮT'}</div>
-              <div style="font-size:14px;font-weight:800">
-                ${shipped.length} ${en ? 'Products' : 'Sản phẩm'} • 👥 ${bn.formatInt(activeUsers)} ${en ? 'Active Users' : 'Người dùng'}
+              <div style="font-size:13.5px;font-weight:800">
+                ${shipped.length} ${en ? 'Products' : 'Sản phẩm'} • 👥 ${bn.formatInt(activeUsers)} DAU
               </div>
+              ${shipped.length > 0 ? `
+                <div style="font-size:10px;color:var(--text-dim);margin-top:2px">
+                  <span style="color:${slaColor};font-weight:700">● SLA ${sla.uptime}</span> • <strong style="color:var(--purple)">+${prodCpm}₡/${en ? 'min' : 'phút'}</strong>
+                </div>` : ''}
             </div>
             <span class="pr-pill ready">+${shipped.length * 15}% Global</span>
           </div>
           <div class="products-grid">
-            ${products.slice(0, 6).map(p => {
-              const isShipped = shipped.includes(p.id);
-              return `
-                <div class="prod-chip ${isShipped ? 'shipped' : 'locked'}" title="${en ? p.descEn : p.descVi}">
-                  <span class="prod-ico">${isShipped ? p.icon : '🔒'}</span>
-                  <div class="prod-meta">
-                    <strong>${en ? p.nameEn : p.nameVi}</strong>
-                    <small>${isShipped ? `✓ v${p.sprint}.0 • +${bn.format(p.usersBase)} users` : `Sprint v${p.sprint}.0 PR`}</small>
+            ${(() => {
+              const unlockedProds = products.filter(p => shipped.includes(p.id));
+              const nextProd = products.find(p => !shipped.includes(p.id));
+              const visibleProds = nextProd ? unlockedProds.concat([nextProd]) : unlockedProds;
+              return visibleProds.map(p => {
+                const isShipped = shipped.includes(p.id);
+                return `
+                  <div class="prod-chip ${isShipped ? 'shipped' : 'locked'}" title="${en ? p.descEn : p.descVi}">
+                    <span class="prod-ico">${isShipped ? p.icon : '🔒'}</span>
+                    <div class="prod-meta">
+                      <strong>${en ? p.nameEn : p.nameVi}</strong>
+                      <small>${isShipped ? `✓ v${p.sprint}.0 • +${bn.format(p.usersBase)} users` : `${en ? 'Next' : 'Sắp ra mắt'}: Sprint v${p.sprint}.0`}</small>
+                    </div>
                   </div>
-                </div>
-              `;
-            }).join('')}
+                `;
+              }).join('');
+            })()}
           </div>
         </div>
 

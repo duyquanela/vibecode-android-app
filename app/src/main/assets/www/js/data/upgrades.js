@@ -241,14 +241,16 @@ window.VibeCode.Data = (function () {
     { code: 'ICT-502', title: 'Hyperscale Migration', autoMult: 2.5, tapMult: 0.65, descVi: '2.5x Auto Rate, giảm 35% Tap Power.', descEn: '2.5x Auto Rate, 35% reduced Tap Power.' }
   ];
 
-  // Backlog ticket templates
+  // Backlog ticket templates (linked to matching Editor languages for Stack Match bonus!)
   const BACKLOG_TEMPLATES = [
-    { titleVi: 'Log Cleanup',       titleEn: 'Log Cleanup',       accent: '#3fb950', kind: 'taps',  baseGoal: 25, rewardType: 'lines', mult: 35 },
-    { titleVi: 'API Integration',   titleEn: 'API Integration',   accent: '#58a6ff', kind: 'lines', baseGoal: 120, rewardType: 'lines', mult: 55 },
-    { titleVi: 'Security Patch',    titleEn: 'Security Patch',    accent: '#d29922', kind: 'bugs',  baseGoal: 2,  rewardType: 'coins', coins: 2 },
-    { titleVi: 'Refactor Legacy',   titleEn: 'Refactor Legacy',   accent: '#a371f7', kind: 'taps',  baseGoal: 40, rewardType: 'commits', commits: 12 },
-    { titleVi: 'Memory Leak Fix',   titleEn: 'Memory Leak Fix',   accent: '#f85149', kind: 'bugs',  baseGoal: 3,  rewardType: 'commits', commits: 18 },
-    { titleVi: 'CI/CD Cache Tune',  titleEn: 'CI/CD Cache Tune',  accent: '#39d353', kind: 'lines', baseGoal: 250, rewardType: 'coins', coins: 1 }
+    { titleVi: 'Log Cleanup',       titleEn: 'Log Cleanup',       accent: '#3fb950', kind: 'taps',  baseGoal: 25,  rewardType: 'lines',   mult: 35,   langs: ['javascript', 'nodejs', 'python'] },
+    { titleVi: 'API Integration',   titleEn: 'API Integration',   accent: '#58a6ff', kind: 'lines', baseGoal: 120, rewardType: 'lines',   mult: 55,   langs: ['typescript', 'express', 'nodejs'] },
+    { titleVi: 'Security Patch',    titleEn: 'Security Patch',    accent: '#d29922', kind: 'bugs',  baseGoal: 2,   rewardType: 'coins',   coins: 2,   langs: ['sql', 'java', 'typescript'] },
+    { titleVi: 'Refactor Legacy',   titleEn: 'Refactor Legacy',   accent: '#a371f7', kind: 'taps',  baseGoal: 40,  rewardType: 'commits', commits: 12, langs: ['cpp', 'csharp', 'java'] },
+    { titleVi: 'Memory Leak Fix',   titleEn: 'Memory Leak Fix',   accent: '#f85149', kind: 'bugs',  baseGoal: 3,   rewardType: 'commits', commits: 18, langs: ['cpp', 'react', 'swift'] },
+    { titleVi: 'UI / CSS Polish',   titleEn: 'UI / CSS Polish',   accent: '#39d353', kind: 'lines', baseGoal: 250, rewardType: 'coins',   coins: 1,   langs: ['react', 'css', 'html'] },
+    { titleVi: 'AI Prompt Tuning',  titleEn: 'AI Prompt Tuning',  accent: '#22d3ee', kind: 'taps',  baseGoal: 30,  rewardType: 'commits', commits: 14, langs: ['python', 'learnai', 'vibecoding'] },
+    { titleVi: 'Game Loop Perf',    titleEn: 'Game Loop Perf',    accent: '#c084fc', kind: 'lines', baseGoal: 180, rewardType: 'lines',   mult: 65,   langs: ['gamedev', 'csharp', 'swift'] }
   ];
 
   // Live System Logs (INFO, WARN, DEBUG, and Hidden Lore + Clickable ERROR/FATAL bugs)

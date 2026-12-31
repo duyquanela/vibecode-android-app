@@ -5,9 +5,9 @@ window.VibeCode.Progression = (function () {
   const ASSISTANT_TIERS = [
     {
       tier: 1, reqLevel: 1, icon: '👩‍💻',
-      titleVi: 'Trợ Lý Thực Tập', titleEn: 'Junior Assistant',
-      perkVi: 'Bảng Chuyển Cấp, Cố vấn ROI & ☕ Pha Cà Phê (+1❤️, x2 60s)',
-      perkEn: 'Ascension Desk, ROI Advisor & ☕ Brew Coffee (+1❤️, x2 60s)'
+      titleVi: 'Trợ Lý Kỹ Thuật', titleEn: 'Tech Advisor',
+      perkVi: 'Bảng Chuyển Cấp, Cố vấn ROI & ☕ Pha Cà Phê (-15% Debt, x2 60s)',
+      perkEn: 'Ascension Desk, ROI Advisor & ☕ Brew Coffee (-15% Debt, x2 60s)'
     },
     {
       tier: 2, reqLevel: 10, icon: '📋',
@@ -83,169 +83,87 @@ window.VibeCode.Progression = (function () {
     { id: 'gold',   name: 'Hoàng Kim',    hair: '#fde047', dress: '#713f12', accent: '#facc15' }
   ];
 
-  const GIFTS = [
+  // Roguelite Archetype Perks drafted on every Ascension Breakthrough!
+  const ASCENSION_PERKS = [
     {
-      id: 'boba_tea', icon: '🧋', costCommits: 8, consumable: true, affGain: 25,
-      nameVi: 'Trà Sữa Matcha', nameEn: 'Matcha Boba Tea',
-      descVi: '+25 💗 Thân thiết & kích hoạt Boost x2 (90s)',
-      descEn: '+25 💗 Affection & x2 Boost (90s)'
+      id: 'overdrive', icon: '⌨️', color: '#38bdf8',
+      nameVi: 'Overclock Gõ Phím', nameEn: 'Keyboard Overdrive',
+      descVi: '+60% Tap Power & +12% tỉ lệ Crit', descEn: '+60% Tap Power & +12% Crit Chance'
     },
     {
-      id: 'cat_ears', icon: '🎧', costCommits: 20, consumable: false, affGain: 30,
-      nameVi: 'Tai Nghe Mèo RGB', nameEn: 'RGB Cat-Ear Headset',
-      descVi: 'Đeo thật lên đầu Aria • +15% Tap vĩnh viễn • +30 💗',
-      descEn: 'Worn on Aria • +15% permanent Tap • +30 💗'
+      id: 'zero_ops', icon: '🤖', color: '#3fb950',
+      nameVi: 'Kiến Trúc Zero-Ops', nameEn: 'Zero-Ops Cloud',
+      descVi: '+50% tốc độ Auto & Tech Debt tăng chậm 30%', descEn: '+50% Auto Rate & -30% Tech Debt gain'
     },
     {
-      id: 'glasses', icon: '👓', costCommits: 35, consumable: false, affGain: 40,
-      nameVi: 'Kính Chống Ánh Sáng Xanh', nameEn: 'Cyber Blue-Light Glasses',
-      descVi: 'Đeo thật trên mặt Aria • +25% thưởng Bug vĩnh viễn • +40 💗',
-      descEn: 'Worn on Aria • +25% permanent Bug rewards • +40 💗'
+      id: 'bug_hunter', icon: '🐛', color: '#f85149',
+      nameVi: 'Thợ Săn Bug Bounty', nameEn: 'Bug Bounty Hunter',
+      descVi: 'Fix Bug / Review PR thưởng x2 ₡ & +35% EXP toàn cục', descEn: 'x2 ₡ from Bug Fix / PR Review & +35% global EXP'
     },
     {
-      id: 'crown', icon: '👑', costCommits: 60, consumable: false, affGain: 60,
-      nameVi: 'Vương Miện Tech Queen', nameEn: 'Tech Queen Crown',
-      descVi: 'Đeo thật trên đầu Aria • +30% Toàn Đế Chế vĩnh viễn • +60 💗',
-      descEn: 'Worn on Aria • +30% permanent Global • +60 💗'
+      id: 'lean_shop', icon: '🛒', color: '#facc15',
+      nameVi: 'Tối Ưu Hạ Tầng', nameEn: 'Lean Infrastructure',
+      descVi: 'Giảm 20% giá mọi nâng cấp Shop (Tap / Auto / VibeSys)', descEn: '-20% cost on all Shop upgrades (Tap / Auto / VibeSys)'
+    },
+    {
+      id: 'rapid_sprint', icon: '🚀', color: '#c084fc',
+      nameVi: 'Sprint Tăng Tốc', nameEn: 'Hyper-Sprint Engine',
+      descVi: '+35% Sản lượng Toàn Cục & -25% hồi chiêu Cà Phê / Refactor', descEn: '+35% Global Output & -25% Coffee / Refactor CD'
+    },
+    {
+      id: 'vibe_master', icon: '✨', color: '#f472b6',
+      nameVi: 'Bậc Thầy VibeSys', nameEn: 'VibeSys Virtuoso',
+      descVi: '+45% tốc độ dây chuyền VibeSys & +25% thưởng Ticket Backlog', descEn: '+45% VibeSys speed & +25% Backlog Ticket rewards'
     }
   ];
 
-  const AFFECTION_PERKS = [
-    { lv: 1,  founderOnly: true, icon: '🌟', vi: 'Độc quyền Tiên Phong (Founder): Hào Quang +100% Toàn Cục vĩnh viễn!', en: 'Exclusive Founder Halo: +100% Permanent Global Output!' },
-    { lv: 2,  icon: '☕', vi: 'Giảm 20 giây hồi chiêu Pha Cà Phê', en: '-20s Brew Coffee cooldown' },
-    { lv: 4,  icon: '🚀', vi: '+20% thêm sản lượng Toàn Đế Chế', en: '+20% additional Global Output' },
-    { lv: 6,  icon: '💜', vi: 'Aria bắn tim & pháo hoa mỗi khi gõ Crit', en: 'Aria emits hearts & fireworks on Crits' },
-    { lv: 8,  icon: '🎓', vi: '+40% thưởng Review PR & Learn Quiz', en: '+40% PR Review & Learn Quiz rewards' },
-    { lv: 10, icon: '✨', vi: 'Hào Quang Đồng Hành (+35% Toàn Cục vĩnh viễn) + +15%/cấp sau Lv.10', en: 'Companion Halo (+35% Permanent Global) + +15%/lv past Lv.10' }
-  ];
+  function getActivePerk() {
+    const id = S().ascensionPerk;
+    if (!id) return null;
+    return ASCENSION_PERKS.find(p => p.id === id) || null;
+  }
+
+  function getAscensionPerkDraft() {
+    const curId = S().ascensionPerk;
+    const pool = ASCENSION_PERKS.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    const fresh = pool.filter(p => p.id !== curId);
+    return (fresh.length >= 3 ? fresh : pool).slice(0, 3);
+  }
+
+  function setAscensionPerk(id) {
+    const found = ASCENSION_PERKS.find(p => p.id === id);
+    if (!found) return null;
+    S().ascensionPerk = found.id;
+    window.VibeCode.Storage.save();
+    return found;
+  }
 
   function S() { return window.VibeCode.State.data; }
 
-  function getAffectionInfo() {
-    const aff = (S().assistant && S().assistant.affection) || 10;
-    const lv = Math.floor(aff / 25) + 1;
-    const cur = aff % 25;
-    const pct = Math.min(100, Math.round((cur / 25) * 100));
-    return { aff, lv, cur, next: 25, pct };
-  }
-
-  function addAffection(pts) {
-    const a = S().assistant;
-    if (!a) return;
-    a.affection = (a.affection || 10) + pts;
-    window.VibeCode.Storage.save();
-  }
-
   function hasCompanionHalo() {
     const s = S();
-    return !!s.isFounder || getAffectionInfo().lv >= 10;
+    return !!s.isFounder || (s.ascension || 0) >= 5;
   }
 
-  // Affection & Accessories multipliers:
-  // - Exclusive Early Founder players ("xin đặc quyền"): +100% Companion Halo permanently!
-  // - Normal / later players at Affection Lv.10: +35% Companion Halo permanently (+15%/lv past Lv.10)!
   function getCompanionGlobalMult() {
-    const s = S();
-    const a = s.assistant || {};
-    const lv = getAffectionInfo().lv;
-    let bonus = 0;
-    if (s.isFounder) bonus += 1.00;
-    else if (lv >= 10) bonus += 0.35;
-    if (lv >= 4) bonus += 0.20;
-    if (lv >= 10) bonus += (lv - 10) * 0.15;
-    if (a.accessories && a.accessories.crown) bonus += 0.30;
-    const bobaMult = a.bobaBoostTimer > 0 ? 2 : 1;
-    return (1 + bonus) * bobaMult;
+    return S().isFounder ? 2.0 : 1.0;
   }
 
-  function getAccessoryTapMult() {
-    const a = S().assistant || {};
-    return (a.accessories && a.accessories.cat_ears) ? 1.15 : 1;
-  }
+  function getAccessoryTapMult() { return 1; }
+  function getAccessoryBugMult() { return 1; }
+  function getAffectionQuizMult() { return 1; }
 
-  function getAccessoryBugMult() {
-    const a = S().assistant || {};
-    return (a.accessories && a.accessories.glasses) ? 1.25 : 1;
-  }
-
-  function getAffectionQuizMult() {
-    return getAffectionInfo().lv >= 8 ? 1.40 : 1;
-  }
-
-  function buyGift(giftId) {
-    const s = S();
-    const a = s.assistant;
-    const g = GIFTS.find(x => x.id === giftId);
-    if (!g) return { ok: false, reason: 'missing' };
-    if (!a.accessories) a.accessories = {};
-    if (!a.equipped) a.equipped = {};
-    if (!g.consumable && a.accessories[giftId]) return { ok: false, reason: 'owned' };
-    if (s.commits < g.costCommits) return { ok: false, reason: 'commits' };
-
-    s.commits -= g.costCommits;
-    addAffection(g.affGain);
-    if (g.consumable) {
-      a.bobaBoostTimer = (a.bobaBoostTimer || 0) + 90;
-    } else {
-      a.accessories[giftId] = true;
-      a.equipped[giftId] = true;
-    }
-    window.VibeCode.Storage.save();
-    return { ok: true, gift: g };
-  }
-
-  function toggleAccessory(giftId) {
-    const a = S().assistant;
-    if (!a.accessories || !a.accessories[giftId]) return false;
-    if (!a.equipped) a.equipped = {};
-    a.equipped[giftId] = !a.equipped[giftId];
-    window.VibeCode.Storage.save();
-    return a.equipped[giftId];
-  }
-
+  // Friendly morale interaction: Pat Aria (15s CD -> -5% Tech Debt & happy desk animation)
   function patAria() {
     const a = S().assistant;
-    if (a.patCd > 0) return null;
+    if (!a || a.patCd > 0) return null;
     a.patCd = 15;
-    addAffection(5);
-    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('pat', 1);
-    return { affGain: 5 };
-  }
-
-  // Mini-Game: Bug / Fix / Coffee (IT Rock-Paper-Scissors!)
-  // fix beats bug, bug beats coffee, coffee beats fix
-  function playRps(playerChoice) {
-    const s = S();
-    const a = s.assistant;
-    if (a.rpsCd > 0) return null;
-    const opts = ['bug', 'fix', 'coffee'];
-    const ariaChoice = opts[Math.floor(Math.random() * opts.length)];
-    a.rpsCd = 20;
-
-    let outcome = 'draw';
-    if (playerChoice !== ariaChoice) {
-      const win = (playerChoice === 'fix' && ariaChoice === 'bug')
-        || (playerChoice === 'bug' && ariaChoice === 'coffee')
-        || (playerChoice === 'coffee' && ariaChoice === 'fix');
-      outcome = win ? 'win' : 'lose';
-    }
-
-    const eco = window.VibeCode.Economy;
-    let commitsGain = 0, linesGain = 0, affGain = 3;
-    if (outcome === 'win') {
-      commitsGain = 10;
-      linesGain = Math.max(100, Math.floor(eco.getAutoRate() * 20 + eco.getTapPower() * 25));
-      affGain = 12;
-      s.commits += commitsGain;
-      eco.addLines(linesGain);
-    } else if (outcome === 'draw') {
-      commitsGain = 4;
-      affGain = 5;
-      s.commits += commitsGain;
-    }
-    addAffection(affGain);
-    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('rps', 1);
-    return { playerChoice, ariaChoice, outcome, commitsGain, linesGain, affGain };
+    if (window.VibeCode.Economy) window.VibeCode.Economy.reduceTechDebt(5);
+    return { debtReduced: 5 };
   }
 
   // Smooth infinite EXP needed for a given level (tuned so Lv.10 lands mid-late Sprint 1, Lv.20 in Sprint 2)
@@ -267,8 +185,9 @@ window.VibeCode.Progression = (function () {
     const cap = getLevelCap();
     const roomExp = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().exp || 0)) : 1;
+    const perkExp = s.ascensionPerk === 'bug_hunter' ? 1.35 : 1.0;
 
-    s.exp += amount * roomExp;
+    s.exp += amount * roomExp * perkExp;
     // Auto level up until hitting the current 10-level Breakthrough cap!
     while (s.level < cap) {
       const req = xpForLevel(s.level);
@@ -300,7 +219,7 @@ window.VibeCode.Progression = (function () {
   }
 
   // Execute Breakthrough / Ascension via Assistant Aria!
-  function executeAscension() {
+  function executeAscension(autoPicked) {
     if (!canAscend()) return null;
     const s = S();
     s.ascension = (s.ascension || 0) + 1;
@@ -313,6 +232,21 @@ window.VibeCode.Progression = (function () {
     s.commits += commitsGain;
     s.streak += 1;
 
+    // Reset held Lines & entire Upgrade Shop (Tap, Auto & VibeSystems) on Ascension
+    s.lines = 0;
+    s.tapLevels = {};
+    s.autoLevels = {};
+    s.vibeBought = {};
+    s.vibeCount = {};
+
+    const draft = getAscensionPerkDraft();
+    if (autoPicked && draft.length) {
+      s.ascensionPerk = draft[0].id;
+    }
+
+    if (window.VibeCode.Economy && window.VibeCode.Economy.recordActivity) {
+      window.VibeCode.Economy.recordActivity(5);
+    }
     if (window.VibeCode.AriaExtras) {
       window.VibeCode.AriaExtras.addMemory('⚡', `Đột phá Chuyển Cấp lên Lv.${s.level} (Đột phá #${s.ascension})!`, `Ascended to Lv.${s.level} (Breakthrough #${s.ascension})!`);
     }
@@ -322,6 +256,7 @@ window.VibeCode.Progression = (function () {
       newLevel: s.level,
       coinsGain,
       commitsGain,
+      draft,
       rank: getPlayerRank(),
       assistantTier: getAssistantTier()
     };
@@ -368,7 +303,7 @@ window.VibeCode.Progression = (function () {
     return OUTFITS.find(o => o.id === id) || OUTFITS[0];
   }
 
-  // Coffee / Support Skill (heals +1 Heart + x2/x3 boost; -20s CD at Affection Lv.2+)
+  // Coffee / Focus Boost (cuts -15% Tech Debt + x2/x3 global output boost)
   function brewCoffee() {
     const s = S();
     const a = s.assistant;
@@ -376,12 +311,12 @@ window.VibeCode.Progression = (function () {
     const isTier5 = (s.level || 1) >= 80;
     const mult = isTier5 ? 3 : 2;
     const dur = isTier5 ? 120 : 60;
-    const cdBase = getAffectionInfo().lv >= 2 ? 70 : 90;
-    a.coffeeCd = cdBase;
+    const cdBase = (s.ascension || 0) >= 2 ? 70 : 90;
+    const perkCdMult = s.ascensionPerk === 'rapid_sprint' ? 0.75 : 1.0;
+    a.coffeeCd = Math.round(cdBase * perkCdMult);
     a.coffeeBuffTimer = dur;
     a.coffeeBuffMult = mult;
-    if (s.hearts < 3) s.hearts = Math.min(3, s.hearts + 1);
-    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('coffee', 1);
+    if (window.VibeCode.Economy) window.VibeCode.Economy.reduceTechDebt(15);
     return { mult, dur };
   }
 
@@ -505,8 +440,8 @@ window.VibeCode.Progression = (function () {
 
   function getAutoPilotInterval() {
     const lv = S().level || 1;
-    const affLv = getAffectionInfo().lv;
-    const base = Math.max(0.8, 2.2 - (affLv - 1) * 0.08);
+    const asc = S().ascension || 0;
+    const base = Math.max(0.8, 2.2 - asc * 0.12);
     return lv >= 300 ? Math.max(0.6, +(base - 0.2).toFixed(2)) : +base.toFixed(2);
   }
 
@@ -563,7 +498,7 @@ window.VibeCode.Progression = (function () {
 
     // Tier 10 (Lv.300+): Auto-Ascend Breakthrough
     if (lv >= 300 && a.autoAscend && canAscend()) {
-      const res = executeAscension();
+      const res = executeAscension(true);
       if (res) {
         acted = true;
         recordAuto(
@@ -598,7 +533,7 @@ window.VibeCode.Progression = (function () {
       const cRes = brewCoffee();
       if (cRes) {
         acted = true;
-        recordAuto(`☕ Tự pha Cà Phê x${cRes.mult} (${cRes.dur}s) & +1❤️!`, `☕ Auto-brewed x${cRes.mult} Coffee (${cRes.dur}s) & +1❤️!`, true);
+        recordAuto(`☕ Tự pha Cà Phê x${cRes.mult} (${cRes.dur}s) & -15% Debt!`, `☕ Auto-brewed x${cRes.mult} Coffee (${cRes.dur}s) & -15% Debt!`, true);
       }
     }
 
@@ -688,9 +623,11 @@ window.VibeCode.Progression = (function () {
     ASSISTANT_TIERS,
     PLAYER_TIERS,
     OUTFITS,
-    GIFTS,
-    AFFECTION_PERKS,
+    ASCENSION_PERKS,
     AUTO_KEYS,
+    getActivePerk,
+    getAscensionPerkDraft,
+    setAscensionPerk,
     xpForLevel,
     getLevelCap,
     addExp,
@@ -700,21 +637,16 @@ window.VibeCode.Progression = (function () {
     getPlayerRank,
     getAssistantTier,
     getLevelAndAscensionMult,
-    getAffectionInfo,
     hasCompanionHalo,
     getAutoPilotInterval,
     hasTrioOverclock,
     setAllAutoPilot,
     getLastAutoAction,
-    addAffection,
     getCompanionGlobalMult,
     getAccessoryTapMult,
     getAccessoryBugMult,
     getAffectionQuizMult,
-    buyGift,
-    toggleAccessory,
     patAria,
-    playRps,
     getOutfit,
     brewCoffee,
     getBestAdvice,

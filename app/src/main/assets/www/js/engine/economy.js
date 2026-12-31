@@ -31,18 +31,30 @@ window.VibeCode.Economy = (function () {
   function getTechDebtInfo() {
     const debt = Math.max(0, Math.min(100, getState().techDebt || 0));
     if (debt <= 25) {
-      return { debt, zone: 'clean', autoMult: 1.0, critBonus: 0.05, bugChance: 0.30, cleanMult: 1.12 };
+      return {
+        debt, zone: 'clean',
+        autoMult: 1.0, critBonus: 0.05, bugChance: 0.28, cleanMult: 1.12,
+        logInterval: 3.8, reviewCdMult: 0.75, cascadeChance: 0
+      };
     }
     if (debt < 70) {
-      return { debt, zone: 'hustle', autoMult: 1.0, critBonus: 0, bugChance: 0.45, cleanMult: 1.0 };
+      return {
+        debt, zone: 'hustle',
+        autoMult: 1.0, critBonus: 0, bugChance: 0.45, cleanMult: 1.0,
+        logInterval: 3.1, reviewCdMult: 1.0, cascadeChance: 0
+      };
     }
-    return { debt, zone: 'spaghetti', autoMult: 0.78, critBonus: 0, bugChance: 0.62, cleanMult: 1.0 };
+    return {
+      debt, zone: 'spaghetti',
+      autoMult: 0.78, critBonus: 0, bugChance: 0.68, cleanMult: 1.0,
+      logInterval: 2.0, reviewCdMult: 1.25, cascadeChance: 0.35
+    };
   }
 
   function addTechDebt(delta) {
     if (!delta || delta <= 0) return;
     const s = getState();
-    const mult = getSprintContract().debtMult || 1;
+    const mult = (getSprintContract().debtMult || 1) * (s.ascensionPerk === 'zero_ops' ? 0.7 : 1);
     s.techDebt = Math.min(100, (s.techDebt || 0) + delta * mult);
   }
 
@@ -57,9 +69,55 @@ window.VibeCode.Economy = (function () {
     if ((s.refactorCd || 0) > 0) return null;
     const before = s.techDebt || 0;
     reduceTechDebt(28);
-    s.refactorCd = 30;
+    s.refactorCd = s.ascensionPerk === 'rapid_sprint' ? 22 : 30;
     s.cleanCodeTimer = Math.max(s.cleanCodeTimer || 0, 35);
+    recordActivity(1);
     return { reduced: Math.round(before - (s.techDebt || 0)), newDebt: Math.round(s.techDebt || 0) };
+  }
+
+  function getDateKey(dateObj) {
+    const d = dateObj || new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function recordActivity(points) {
+    const pts = Math.max(1, Math.round(points || 1));
+    const s = getState();
+    if (!s.activityLog || typeof s.activityLog !== 'object') s.activityLog = {};
+    const key = getDateKey();
+    s.activityLog[key] = (s.activityLog[key] || 0) + pts;
+    const keys = Object.keys(s.activityLog);
+    if (keys.length > 40) {
+      keys.sort();
+      while (keys.length > 35) {
+        delete s.activityLog[keys.shift()];
+      }
+    }
+  }
+
+  function getHeatmap28() {
+    const s = getState();
+    const log = (s.activityLog && typeof s.activityLog === 'object') ? s.activityLog : {};
+    const days = [];
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    for (let i = 27; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * 86400000);
+      const key = getDateKey(d);
+      const pts = log[key] || 0;
+      let level = 0;
+      if (pts >= 20) level = 4;
+      else if (pts >= 10) level = 3;
+      else if (pts >= 4) level = 2;
+      else if (pts >= 1) level = 1;
+      days.push({ key, pts, level });
+    }
+    let dayStreak = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      if (days[i].pts > 0) dayStreak += 1;
+      else if (i < days.length - 1) break;
+    }
+    return { days, dayStreak, todayPts: days[days.length - 1].pts };
   }
 
   function getKnowledgeMult() {
@@ -82,9 +140,51 @@ window.VibeCode.Economy = (function () {
     return Math.floor(base * growth);
   }
 
+  function getProductSlaInfo() {
+    const s = getState();
+    const isSev1 = !!(window.VibeCode.EventsUI && window.VibeCode.EventsUI.isSev1Active && window.VibeCode.EventsUI.isSev1Active());
+    const td = s.techDebt || 0;
+    if (isSev1) return { status: 'outage', uptime: '91.2%', growthRate: -0.008, commitMult: 0.25 };
+    if (td >= 70) return { status: 'degraded', uptime: '98.4%', growthRate: 0.001, commitMult: 0.6 };
+    if (td <= 25) return { status: 'healthy', uptime: '99.99%', growthRate: 0.008, commitMult: 1.25 };
+    return { status: 'steady', uptime: '99.9%', growthRate: 0.004, commitMult: 1.0 };
+  }
+
+  function getProductCommitsPerMin() {
+    const s = getState();
+    const count = Array.isArray(s.shippedProducts) ? s.shippedProducts.length : 0;
+    if (count <= 0) return 0;
+    const users = Math.max(100, getActiveUsers());
+    const sla = getProductSlaInfo();
+    const raw = (count * 1.4 + Math.log10(users) * 0.9) * sla.commitMult;
+    return Math.round(raw * 10) / 10;
+  }
+
+  let prodCommitAcc = 0;
+  function tickProducts(dt) {
+    const s = getState();
+    const count = Array.isArray(s.shippedProducts) ? s.shippedProducts.length : 0;
+    if (count <= 0) return;
+    const sla = getProductSlaInfo();
+    // Live Active Users organic growth (or dip during SEV-1 outage!)
+    if ((s.activeUsers || 0) > 0) {
+      const deltaUsers = s.activeUsers * sla.growthRate * (dt / 10);
+      s.activeUsers = Math.max(500 * count, s.activeUsers + deltaUsers);
+    }
+    // Passive recurring SaaS Commits from live users
+    const cpm = getProductCommitsPerMin();
+    if (cpm > 0) {
+      prodCommitAcc += (cpm / 60) * dt;
+      if (prodCommitAcc >= 1) {
+        const gain = Math.floor(prodCommitAcc);
+        prodCommitAcc -= gain;
+        s.commits += gain;
+      }
+    }
+  }
+
   function getUnlockedStage() {
     const s = getState();
-    if (s.showAllPanels) return 4;
     let stage = s.unlockedStage || 0;
     const st = s.stats || {};
     if (s.totalLines >= 25 || (st.bugsFixed || 0) > 0 || s.mergesCount > 0 || s.ascension > 0) stage = Math.max(stage, 1);
@@ -108,6 +208,31 @@ window.VibeCode.Economy = (function () {
   function getActivePathObj() {
     const s = getState();
     return getCourses().PATHS.find(p => p.id === s.activePath) || getCourses().PATHS[0];
+  }
+
+  function getAchievementMult() {
+    const s = getState();
+    const count = Object.keys(s.achievements || {}).length;
+    return 1 + count * 0.02; // +2% permanent Global per earned Dev Achievement
+  }
+
+  function checkAchievements() {
+    const s = getState();
+    const list = (getExtra() && getExtra().ACHIEVEMENTS) || [];
+    if (!s.achievements || typeof s.achievements !== 'object') s.achievements = {};
+    const newly = [];
+    list.forEach(a => {
+      if (!s.achievements[a.id]) {
+        try {
+          if (a.check(s)) {
+            s.achievements[a.id] = true;
+            newly.push(a);
+          }
+        } catch (e) {}
+      }
+    });
+    if (newly.length && window.VibeCode.Storage) window.VibeCode.Storage.save();
+    return newly;
   }
 
   function getCertificateMult() {
@@ -154,22 +279,22 @@ window.VibeCode.Economy = (function () {
     const coffeeMult = (s.assistant && s.assistant.coffeeBuffTimer > 0) ? (s.assistant.coffeeBuffMult || 2) : 1;
     const progMult = window.VibeCode.Progression ? window.VibeCode.Progression.getLevelAndAscensionMult() : 1;
     const compMult = window.VibeCode.Progression ? window.VibeCode.Progression.getCompanionGlobalMult() : 1;
-    const stockMult = window.VibeCode.StockUI ? window.VibeCode.StockUI.getPortfolioGlobalMult() : 1;
     const roomB = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? window.VibeCode.AriaExtras.getRoomBonuses() : { global: 0, tap: 0, auto: 0, crit: 0, bug: 0, exp: 0 };
 
     return (1 + s.mergesCount * 0.35 + s.coins * 0.08)
       * progMult
       * compMult
-      * stockMult
       * (1 + (roomB.global || 0))
       * getCertificateMult()
+      * getAchievementMult()
       * getKnowledgeMult()
       * getProductMult()
       * pathGlobal
       * singMult
       * (1 + minor.global)
       * getDataPillarMult()
+      * (s.ascensionPerk === 'rapid_sprint' ? 1.35 : 1)
       * quizMult
       * cleanBuff
       * debtZoneMult
@@ -178,7 +303,9 @@ window.VibeCode.Economy = (function () {
   }
 
   function getCostDiscount() {
-    return Math.max(0.5, 1 - techLv('cost_reduce') * 0.05);
+    const s = getState();
+    const perkDisc = s.ascensionPerk === 'lean_shop' ? 0.8 : 1.0;
+    return Math.max(0.38, (1 - techLv('cost_reduce') * 0.05) * perkDisc);
   }
 
   function getCritStats() {
@@ -187,9 +314,10 @@ window.VibeCode.Economy = (function () {
     const path = getActivePathObj();
     const pathCrit = path.activeBuff.type === 'crit' ? path.activeBuff.val : 0;
     const debtCrit = getTechDebtInfo().critBonus;
+    const perkCrit = s.ascensionPerk === 'overdrive' ? 0.12 : 0;
     const roomCrit = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (window.VibeCode.AriaExtras.getRoomBonuses().crit || 0) : 0;
-    const chance = Math.min(0.85, 0.05 + deskLv * 0.02 + techLv('crit_compiler') * 0.03 + techLv('starter_kb') * 0.01 + pathCrit + debtCrit + roomCrit);
+    const chance = Math.min(0.85, 0.05 + deskLv * 0.02 + techLv('crit_compiler') * 0.03 + techLv('starter_kb') * 0.01 + pathCrit + debtCrit + perkCrit + roomCrit);
     const mult = 3 + techLv('crit_compiler') * 0.5;
     return { chance, mult };
   }
@@ -215,10 +343,11 @@ window.VibeCode.Economy = (function () {
     const contractTap = getSprintContract().tapMult || 1;
     const boostMult = s.boostTimers.tap_boost > 0 ? 3 : 1;
     const streakMult = 1 + Math.min(1.5, (s.streak - 1) * 0.05);
+    const perkTap = s.ascensionPerk === 'overdrive' ? 1.6 : 1;
     const accTap = window.VibeCode.Progression ? window.VibeCode.Progression.getAccessoryTapMult() : 1;
     const roomTap = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().tap || 0)) : 1;
-    return Math.max(1, flat * pct * techTap * codeBotTap * pathTap * accTap * roomTap * (1 + minor.tap) * getPrestigeMult() * sprintMod * contractTap * boostMult * streakMult);
+    return Math.max(1, flat * pct * techTap * codeBotTap * pathTap * perkTap * accTap * roomTap * (1 + minor.tap) * getPrestigeMult() * sprintMod * contractTap * boostMult * streakMult);
   }
 
   function getVibeSpeedMult() {
@@ -227,7 +356,8 @@ window.VibeCode.Economy = (function () {
     const pathVibe = path.activeBuff.type === 'vibe' ? (1 + path.activeBuff.val) : 1;
     const aiBotBoost = 1 + ((s.bots && s.bots.aiLv) || 0) * 0.15;
     const contractVibe = getSprintContract().vibeMult || 1;
-    return (1 + techLv('vibe_overclk') * 0.45) * pathVibe * aiBotBoost * contractVibe;
+    const perkVibe = s.ascensionPerk === 'vibe_master' ? 1.45 : 1;
+    return (1 + techLv('vibe_overclk') * 0.45) * pathVibe * aiBotBoost * contractVibe * perkVibe;
   }
 
   function getAutoRate() {
@@ -253,9 +383,10 @@ window.VibeCode.Economy = (function () {
     const pomoAuto = (window.VibeCode.PomodoroUI && window.VibeCode.PomodoroUI.getAutoFocusMult)
       ? window.VibeCode.PomodoroUI.getAutoFocusMult() : 1;
     const boostMult = s.boostTimers.auto_boost > 0 ? 2 : 1;
+    const perkAuto = s.ascensionPerk === 'zero_ops' ? 1.5 : 1;
     const roomAuto = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().auto || 0)) : 1;
-    return base * techAuto * pathAuto * mileAuto * roomAuto * (1 + minor.auto) * getPrestigeMult() * sprintMod * contractAuto * debtAuto * pomoAuto * boostMult;
+    return base * techAuto * pathAuto * perkAuto * mileAuto * roomAuto * (1 + minor.auto) * getPrestigeMult() * sprintMod * contractAuto * debtAuto * pomoAuto * boostMult;
   }
 
   function getCommitsPerSec() {
@@ -347,6 +478,7 @@ window.VibeCode.Economy = (function () {
     const gained = isCrit ? base * crit.mult : base;
     s.stats.taps += 1;
     if (isCrit) s.stats.crits += 1;
+    if (s.stats.taps % 25 === 0) recordActivity(1);
     addLines(gained);
     if (isCrit && Math.random() < 0.35) s.commits += 1;
     updateBacklogProgress('taps', 1);
@@ -453,7 +585,16 @@ window.VibeCode.Economy = (function () {
     return false;
   }
 
-  // Backlog Tickets
+  // Backlog Tickets (with 17-Language Stack Match Bonus & Live Product Tickets!)
+  function pickLangTag(langs) {
+    const snips = window.VibeCode.Snippets || {};
+    const keys = Array.isArray(langs) && langs.length ? langs : Object.keys(snips).filter(k => k !== 'custom');
+    const valid = keys.filter(k => snips[k]);
+    const pick = valid.length ? valid[Math.floor(Math.random() * valid.length)] : 'javascript';
+    const meta = snips[pick] || { badge: 'JS', name: 'JavaScript' };
+    return { reqLang: pick, langBadge: meta.badge || pick.toUpperCase(), langName: meta.name || pick };
+  }
+
   function createTicket() {
     const d = getData();
     const s = getState();
@@ -466,16 +607,50 @@ window.VibeCode.Economy = (function () {
 
     const path = getActivePathObj();
     const pathRew = path.activeBuff.type === 'crit' ? 1.4 : 1;
+    const langInfo = pickLangTag(tpl.langs);
+
+    // 35% chance to spawn a Live Product Ticket when you have shipped products (+40% rewards!)
+    const shipped = Array.isArray(s.shippedProducts) ? s.shippedProducts : [];
+    const prodPool = (getExtra() && getExtra().PRODUCTS) || [];
+    let isProductTicket = false;
+    let titleVi = tpl.titleVi;
+    let titleEn = tpl.titleEn;
+    let accent = tpl.accent;
+    let prodMult = 1;
+
+    if (shipped.length > 0 && Math.random() < 0.35) {
+      const pid = shipped[Math.floor(Math.random() * shipped.length)];
+      const pObj = prodPool.find(x => x.id === pid);
+      if (pObj) {
+        isProductTicket = true;
+        prodMult = 1.4;
+        accent = '#3fb950';
+        const prodEvents = [
+          { vi: 'Traffic Spike', en: 'Traffic Spike' },
+          { vi: 'Hotfix SLA', en: 'SLA Hotfix' },
+          { vi: 'Feature vNext', en: 'vNext Feature' }
+        ];
+        const pe = prodEvents[Math.floor(Math.random() * prodEvents.length)];
+        titleVi = `${pObj.icon} ${pObj.nameVi}: ${pe.vi}`;
+        titleEn = `${pObj.icon} ${pObj.nameEn}: ${pe.en}`;
+      }
+    }
+
+    const perkRew = s.ascensionPerk === 'vibe_master' ? 1.25 : 1;
     let rewardAmt = 0;
-    if (tpl.rewardType === 'lines') rewardAmt = Math.max(150, Math.floor(scale * tpl.mult * pathRew));
-    else if (tpl.rewardType === 'coins') rewardAmt = tpl.coins;
-    else rewardAmt = Math.ceil(tpl.commits * pathRew);
+    if (tpl.rewardType === 'lines') rewardAmt = Math.max(150, Math.floor(scale * tpl.mult * pathRew * prodMult * perkRew));
+    else if (tpl.rewardType === 'coins') rewardAmt = Math.ceil(tpl.coins * prodMult);
+    else rewardAmt = Math.ceil(tpl.commits * pathRew * prodMult * perkRew);
 
     return {
       uid: 't_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
       code: '#' + idNum,
-      titleVi: tpl.titleVi, titleEn: tpl.titleEn,
-      accent: tpl.accent, kind: tpl.kind,
+      titleVi, titleEn,
+      accent, kind: tpl.kind,
+      reqLang: langInfo.reqLang,
+      langBadge: langInfo.langBadge,
+      langName: langInfo.langName,
+      isProductTicket,
       goal, progress: 0,
       rewardType: tpl.rewardType, rewardAmt
     };
@@ -484,15 +659,27 @@ window.VibeCode.Economy = (function () {
   function ensureBacklog() {
     const s = getState();
     if (!Array.isArray(s.backlog)) s.backlog = [];
+    // Backfill language tags onto older saved tickets cleanly
+    s.backlog.forEach(t => {
+      if (!t.reqLang) {
+        const li = pickLangTag();
+        t.reqLang = li.reqLang;
+        t.langBadge = li.langBadge;
+        t.langName = li.langName;
+      }
+    });
     while (s.backlog.length < 3) s.backlog.push(createTicket());
   }
 
   function updateBacklogProgress(kind, delta) {
     const s = getState();
     if (!Array.isArray(s.backlog)) return;
+    const isReal = s.typingMode === 'real';
     s.backlog.forEach(t => {
       if (t.kind === kind && t.progress < t.goal) {
-        t.progress = Math.min(t.goal, t.progress + delta);
+        const langMatch = !!(t.reqLang && s.codeLang === t.reqLang);
+        const speedMult = langMatch ? (isReal ? 2.0 : 1.5) : 1.0;
+        t.progress = Math.min(t.goal, t.progress + delta * speedMult);
       }
     });
   }
@@ -508,10 +695,23 @@ window.VibeCode.Economy = (function () {
     else if (t.rewardType === 'coins') s.coins += t.rewardAmt;
     else if (t.rewardType === 'commits') s.commits += t.rewardAmt;
 
+    // Stack Match bonus when shipping with matching Editor language (+3₡ Vibe / +6₡ Real Typing)
+    let stackBonusCommits = 0;
+    if (t.reqLang && s.codeLang === t.reqLang) {
+      stackBonusCommits = s.typingMode === 'real' ? 6 : 3;
+      s.commits += stackBonusCommits;
+      if (!s.stats.matchedLangs || typeof s.stats.matchedLangs !== 'object') s.stats.matchedLangs = {};
+      s.stats.matchedLangs[t.reqLang] = true;
+    }
+    if (t.isProductTicket && (s.activeUsers || 0) > 0) {
+      s.activeUsers = Math.floor(s.activeUsers * 1.05); // +5% DAU boost on shipped product ticket!
+    }
+
     s.backlogShipped += 1;
+    recordActivity(2);
     s.backlog.splice(idx, 1);
     ensureBacklog();
-    return t;
+    return { ...t, stackBonusCommits };
   }
 
   function catchBug() {
@@ -522,9 +722,11 @@ window.VibeCode.Economy = (function () {
     const roomBug = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().bug || 0)) : 1;
     const bounty = (1 + techLv('bug_bounty') * 0.75) * (getSprintContract().bugMult || 1) * breakMult * accBug * roomBug;
+    const perkBugCommit = s.ascensionPerk === 'bug_hunter' ? 2 : 1;
     const rewardLines = Math.max(25, Math.floor(((getAutoRate() * 10) + (getTapPower() * 12)) * bounty));
-    const rewardCommits = Math.ceil((2 + Math.floor(s.sprint / 2)) * bounty);
+    const rewardCommits = Math.ceil((2 + Math.floor(s.sprint / 2)) * bounty * perkBugCommit);
     s.stats.bugsFixed += 1;
+    recordActivity(1);
     s.commits += rewardCommits;
     reduceTechDebt(5);
     addLines(rewardLines);
@@ -595,6 +797,7 @@ window.VibeCode.Economy = (function () {
     const isFirst = !s.completedLessons[lessonId];
     s.completedLessons[lessonId] = true;
     s.streak += 1;
+    recordActivity(isFirst ? 4 : 2);
     s.quizBoostTimer = Math.max(s.quizBoostTimer || 0, 180); // 3 min x1.35 Study Flow boost!
 
     const affQ = window.VibeCode.Progression ? window.VibeCode.Progression.getAffectionQuizMult() : 1;
@@ -637,6 +840,69 @@ window.VibeCode.Economy = (function () {
     return false;
   }
 
+  function hasNewAffordableShopItem() {
+    const s = getState();
+    const d = getData();
+    const disc = getCostDiscount();
+    const BN = getBN();
+    for (let i = 0; i < d.TAP_UPGRADES.length; i++) {
+      const u = d.TAP_UPGRADES[i];
+      if ((s.tapLevels[u.id] || 0) === 0 && s.lines >= BN.bulkCost(u.baseCost, u.growth, 0, 1, disc)) return true;
+    }
+    for (let i = 0; i < d.AUTO_UPGRADES.length; i++) {
+      const u = d.AUTO_UPGRADES[i];
+      if ((s.autoLevels[u.id] || 0) === 0 && s.lines >= BN.bulkCost(u.baseCost, u.growth, 0, 1, disc)) return true;
+    }
+    return false;
+  }
+
+  // P1-2: Per-subtab affordability badges for Shop (Tap / Auto / VibeSys / Boosts)
+  function getShopCategoryAffordability() {
+    const s = getState();
+    const d = getData();
+    const BN = getBN();
+    const disc = getCostDiscount();
+    const tap = d.TAP_UPGRADES.some(u => s.lines >= BN.bulkCost(u.baseCost, u.growth, s.tapLevels[u.id] || 0, 1, disc));
+    const auto = d.AUTO_UPGRADES.some(u => s.lines >= BN.bulkCost(u.baseCost, u.growth, s.autoLevels[u.id] || 0, 1, disc));
+    let vibe = false;
+    if (getUnlockedStage() >= 3 && getVibe() && getVibe().PILLARS) {
+      for (const p of getVibe().PILLARS) {
+        for (const t of p.tiers) {
+          if (s.lines >= getVibeCost(t)) { vibe = true; break; }
+        }
+        if (vibe) break;
+      }
+    }
+    const boosts = getUnlockedStage() >= 3 && d.BOOSTS.some(b =>
+      (s.boostTimers[b.id] || 0) <= 0 && ((s.boostInv[b.id] || 0) > 0 || s.commits >= b.commitCost)
+    );
+    return { tap, auto, vibe, boosts };
+  }
+
+  // P2-2: Full Empire Multiplier Analytics Breakdown
+  function getMultiplierBreakdown() {
+    const s = getState();
+    const prog = window.VibeCode.Progression;
+    const tapP = getTapPower();
+    const autoR = getAutoRate();
+    const tapEst = tapP * 2; // Est. 2 taps/s comparison
+    const sum = Math.max(0.01, tapEst + autoR);
+    return {
+      totalMult: getPrestigeMult(),
+      tapPct: Math.round((tapEst / sum) * 100),
+      autoPct: Math.round((autoR / sum) * 100),
+      items: [
+        { k: 'Prestige',    v: 1 + s.mergesCount * 0.35 + s.coins * 0.08 },
+        { k: 'Lv/Asc',      v: prog ? prog.getLevelAndAscensionMult() : 1 },
+        { k: 'Aria',        v: prog ? prog.getCompanionGlobalMult() : 1 },
+        { k: 'Products',    v: getProductMult() },
+        { k: 'Learn/Cert',  v: getCertificateMult() * getKnowledgeMult() },
+        { k: 'Ach',         v: getAchievementMult ? getAchievementMult() : 1 },
+        { k: 'Perk',        v: s.ascensionPerk === 'rapid_sprint' ? 1.35 : 1 }
+      ]
+    };
+  }
+
   return {
     techLv,
     getSprintModifier,
@@ -645,13 +911,20 @@ window.VibeCode.Economy = (function () {
     addTechDebt,
     reduceTechDebt,
     performRefactor,
+    recordActivity,
+    getHeatmap28,
     getKnowledgeMult,
     getProductMult,
     getActiveUsers,
+    getProductSlaInfo,
+    getProductCommitsPerMin,
+    tickProducts,
     getUnlockedStage,
     checkUnlockStage,
     getActivePathObj,
     getCertificateMult,
+    getAchievementMult,
+    checkAchievements,
     getPrestigeMult,
     getCostDiscount,
     getCritStats,
@@ -682,6 +955,9 @@ window.VibeCode.Economy = (function () {
     claimMinorRelease,
     claimStoryChapter,
     completeLesson,
-    hasAffordableShopItem
+    hasAffordableShopItem,
+    hasNewAffordableShopItem,
+    getShopCategoryAffordability,
+    getMultiplierBreakdown
   };
 })();

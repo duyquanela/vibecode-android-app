@@ -16,7 +16,8 @@ window.VibeCode.Prestige = (function () {
     const base = 3 + (s.sprint * 2);
     const bonus = Math.floor(Math.log10(Math.max(1, s.runLines / req)) * 4);
     const contractMult = window.VibeCode.Economy ? (window.VibeCode.Economy.getSprintContract().coinBonus || 1) : 1;
-    return Math.ceil((base + Math.max(0, bonus)) * contractMult);
+    const cleanMult = (s.techDebt || 0) <= 25 ? 1.15 : 1.0; // Clean Release Bonus (+15% Tech Coins!)
+    return Math.ceil((base + Math.max(0, bonus)) * contractMult * cleanMult);
   }
 
   function getNextProduct() {
@@ -70,6 +71,10 @@ window.VibeCode.Prestige = (function () {
     const coinsGained = getPendingCoins();
     const product = getNextProduct();
 
+    if (Math.round(s.techDebt || 0) === 0) {
+      s.stats.cleanMerges = (s.stats.cleanMerges || 0) + 1;
+    }
+
     s.coins += coinsGained;
     s.mergesCount += 1;
     s.sprint += 1;
@@ -94,6 +99,9 @@ window.VibeCode.Prestige = (function () {
     s.vibeBought = {};
     s.vibeCount = {};
     s.backlog = [];
+    if (window.VibeCode.Economy && window.VibeCode.Economy.recordActivity) {
+      window.VibeCode.Economy.recordActivity(6);
+    }
     window.VibeCode.Economy.ensureBacklog();
     window.VibeCode.Storage.save();
 

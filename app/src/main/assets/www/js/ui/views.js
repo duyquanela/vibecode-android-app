@@ -4,7 +4,7 @@ window.VibeCode = window.VibeCode || {};
 window.VibeCode.Views = (function () {
   let activeTab = 'code';
   let shopSub = 'tap';      // 'tap' | 'auto' | 'vibe' | 'boosts'
-  let mergeSub = 'pr';      // 'pr' | 'roadmap'
+  let mergeSub = 'pr';      // 'pr' | 'roadmap' | 'stock'
   let toastTimer = null;
 
   function BN() { return window.VibeCode.BigNum; }
@@ -13,13 +13,16 @@ window.VibeCode.Views = (function () {
   function Pres() { return window.VibeCode.Prestige; }
   function T(k) { return window.VibeCode.I18n.t(k); }
 
-  function showToast(msg) {
+  function showToast(msg, forceImportant) {
+    if (!forceImportant && window.VibeCode.PomodoroUI && window.VibeCode.PomodoroUI.isZenActive && window.VibeCode.PomodoroUI.isZenActive()) {
+      return;
+    }
     const el = document.getElementById('toast');
     if (!el) return;
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
   }
 
   function openModal(title, html) {
@@ -45,7 +48,8 @@ window.VibeCode.Views = (function () {
 
     document.getElementById('hudCommits').textContent = bn.formatInt(s.commits);
     document.getElementById('hudCoins').textContent = bn.formatInt(s.coins);
-    document.getElementById('hudStreak').textContent = s.streak;
+    const streakEl = document.getElementById('hudStreak');
+    if (streakEl) streakEl.textContent = s.streak;
 
     document.getElementById('hudSprintTag').textContent = `sprint-${s.sprint} (v${s.sprint}.0)`;
     document.getElementById('hudLines').textContent = bn.format(s.lines);
@@ -61,15 +65,34 @@ window.VibeCode.Views = (function () {
     const critPct = Math.round(eco.getCritStats().chance * 100);
     const pathName = eco.getActivePathObj().nameEn;
     document.getElementById('hudSysLine').textContent =
-      `[SYS]: Mult +${presPct}% • Crit ${critPct}% • ${pathName} • Taps: ${bn.formatInt(s.stats.taps)}`;
+      `[SYS]: Mult +${presPct}% • Crit ${critPct}% • 🔥 ${s.streak} • ${pathName} • Taps: ${bn.formatInt(s.stats.taps)}`;
 
     document.getElementById('bugCounter').innerHTML =
       `🐛 <span>${T('bugsFixed')}</span>: ${s.stats.bugsFixed}`;
 
     const shopDot = document.getElementById('shopDot');
-    if (shopDot) shopDot.hidden = !eco.hasAffordableShopItem();
+    if (shopDot) {
+      const hasNew = eco.hasNewAffordableShopItem ? eco.hasNewAffordableShopItem() : eco.hasAffordableShopItem();
+      shopDot.hidden = activeTab === 'shop' || !hasNew;
+    }
+    if (eco.getShopCategoryAffordability) {
+      const cat = eco.getShopCategoryAffordability();
+      const dTap = document.getElementById('subDotTap');
+      const dAuto = document.getElementById('subDotAuto');
+      const dVibe = document.getElementById('subDotVibe');
+      const dBoost = document.getElementById('subDotBoosts');
+      if (dTap) dTap.hidden = !cat.tap;
+      if (dAuto) dAuto.hidden = !cat.auto;
+      if (dVibe) dVibe.hidden = !cat.vibe;
+      if (dBoost) dBoost.hidden = !cat.boosts;
+    }
     const mergeDot = document.getElementById('mergeDot');
-    if (mergeDot) mergeDot.hidden = !(eco.getUnlockedStage() >= 4 && (Pres().canMerge() || eco.getActiveMilestone().ready));
+    if (mergeDot) {
+      mergeDot.hidden = activeTab === 'merge' || !(eco.getUnlockedStage() >= 4 && (Pres().canMerge() || eco.getActiveMilestone().ready));
+    }
+
+    renderQuickSkillBar();
+    renderFtueStrip();
 
     // Real-Time Clock & Infinite Level EXP Bar + Aria Ascension Indicator
     if (window.VibeCode.Progression) {
@@ -94,6 +117,93 @@ window.VibeCode.Views = (function () {
     }
   }
 
+  // P1-1: Quick-Cast Active Skill Bar on Main HUD (1-tap Coffee / Auto x2 / Tap x3 / Refactor)
+  let lastSkillSig = '';
+  function renderQuickSkillBar() {
+    const bar = document.getElementById('quickSkillBar');
+    if (!bar) return;
+    const s = S();
+    const en = s.lang === 'en';
+    const bn = BN();
+    const a = s.assistant || {};
+    const cofAct = Math.ceil(a.coffeeBuffTimer || 0);
+    const cofCd = Math.ceil(a.coffeeCd || 0);
+    const autoAct = Math.ceil((s.boostTimers && s.boostTimers.auto_boost) || 0);
+    const tapAct = Math.ceil((s.boostTimers && s.boostTimers.tap_boost) || 0);
+    const autoInv = (s.boostInv && s.boostInv.auto_boost) || 0;
+    const tapInv = (s.boostInv && s.boostInv.tap_boost) || 0;
+    const refCd = Math.ceil(s.refactorCd || 0);
+    const cleanAct = Math.ceil(s.cleanCodeTimer || 0);
+    const debtPct = Math.round(s.techDebt || 0);
+
+    const sig = `${s.lang}|${cofAct}|${cofCd}|${autoAct}|${tapAct}|${autoInv}|${tapInv}|${s.commits}|${refCd}|${cleanAct}|${debtPct}`;
+    if (sig === lastSkillSig) return;
+    lastSkillSig = sig;
+
+    const canAuto = autoAct <= 0 && (autoInv > 0 || s.commits >= 10);
+    const canTap = tapAct <= 0 && (tapInv > 0 || s.commits >= 10);
+
+    bar.innerHTML = `
+      <button class="quick-skill-btn ${cofAct > 0 ? 'active-buff' : (cofCd <= 0 ? 'ready-pulse' : '')}" data-qskill="coffee" ${cofCd > 0 && cofAct <= 0 ? 'disabled' : ''}>
+        <span>☕ ${en ? 'Coffee' : 'Cà Phê'}</span>
+        <small>${cofAct > 0 ? `x${a.coffeeBuffMult || 2} ${bn.formatTime(cofAct)}` : (cofCd > 0 ? `${cofCd}s` : (en ? 'Ready' : 'Sẵn sàng'))}</small>
+      </button>
+      <button class="quick-skill-btn ${autoAct > 0 ? 'active-buff' : ''}" data-qskill="auto_boost" ${autoAct > 0 || !canAuto ? 'disabled' : ''}>
+        <span>⚡ Auto x2</span>
+        <small>${autoAct > 0 ? bn.formatTime(autoAct) : (autoInv > 0 ? `Bag ×${autoInv}` : '10₡')}</small>
+      </button>
+      <button class="quick-skill-btn ${tapAct > 0 ? 'active-buff' : ''}" data-qskill="tap_boost" ${tapAct > 0 || !canTap ? 'disabled' : ''}>
+        <span>👆 Tap x3</span>
+        <small>${tapAct > 0 ? bn.formatTime(tapAct) : (tapInv > 0 ? `Bag ×${tapInv}` : '10₡')}</small>
+      </button>
+      <button class="quick-skill-btn ${cleanAct > 0 ? 'active-buff' : (debtPct >= 40 && refCd <= 0 ? 'ready-pulse' : '')}" data-qskill="refactor" ${refCd > 0 ? 'disabled' : ''}>
+        <span>🧹 Refactor</span>
+        <small>${cleanAct > 0 ? `+20% ${bn.formatTime(cleanAct)}` : (refCd > 0 ? `${refCd}s` : `Debt ${debtPct}%`)}</small>
+      </button>
+    `;
+  }
+
+  // P1-5: FTUE Starter Contract Strip (5 guided early steps, auto-hides when all 5 claimed)
+  let lastFtueSig = '';
+  function getFtueSteps() {
+    const s = S();
+    const totalUpg = Object.values(s.tapLevels || {}).reduce((a, b) => a + b, 0) + Object.values(s.autoLevels || {}).reduce((a, b) => a + b, 0);
+    const ariaUsed = !!((s.assistant && (s.assistant.patCd > 0 || s.assistant.coffeeCd > 0)) || (s.level || 1) >= 2 || (s.ascension || 0) >= 1);
+    return [
+      { id: 0, ok: (s.stats.taps || 0) >= 10, vi: 'B1/5: Gõ 10 nhịp WRITE_CODE()', en: '1/5: Tap WRITE_CODE() 10 times', rewVi: '+150 Lines', rewEn: '+150 Lines', grant: () => Eco().addLines(150) },
+      { id: 1, ok: totalUpg >= 1, vi: 'B2/5: Mua 1 nâng cấp đầu tiên trong Shop', en: '2/5: Buy your 1st Shop upgrade', rewVi: '+5₡ Commits', rewEn: '+5₡ Commits', grant: () => { s.commits += 5; } },
+      { id: 2, ok: (s.stats.bugsFixed || 0) >= 1, vi: 'B3/5: Chạm diệt 1 Bug đỏ trên System Logs', en: '3/5: Squash 1 red Bug on Logs', rewVi: '+8₡ Commits', rewEn: '+8₡ Commits', grant: () => { s.commits += 8; } },
+      { id: 3, ok: ariaUsed, vi: 'B4/5: Mở Aria & Xoa đầu hoặc Pha Cà Phê', en: '4/5: Open Aria & Pat Head or Brew Coffee', rewVi: '+10₡ Commits', rewEn: '+10₡ Commits', grant: () => { s.commits += 10; } },
+      { id: 4, ok: (s.backlogShipped || 0) >= 1 || s.mergesCount >= 1 || (s.stats.reviewsPassed || 0) >= 1, vi: 'B5/5: Ship 1 Ticket Backlog (hoặc Review PR / Merge)', en: '5/5: Ship 1 Backlog Ticket (or Review PR / Merge)', rewVi: '+2🪙 Tech Coins', rewEn: '+2🪙 Tech Coins', grant: () => { s.coins += 2; } }
+    ];
+  }
+
+  function renderFtueStrip() {
+    const el = document.getElementById('ftueStrip');
+    if (!el) return;
+    const s = S();
+    const stepIdx = s.ftueStep || 0;
+    const steps = getFtueSteps();
+    if (stepIdx >= steps.length) {
+      el.hidden = true;
+      return;
+    }
+    const cur = steps[stepIdx];
+    const sig = `${s.lang}|${stepIdx}|${cur.ok ? 1 : 0}`;
+    if (sig === lastFtueSig && !el.hidden) return;
+    lastFtueSig = sig;
+    const en = s.lang === 'en';
+    el.hidden = false;
+    el.className = `ftue-strip ${cur.ok ? 'ready' : ''}`;
+    el.innerHTML = `
+      <div class="ftue-meta">
+        <strong>🎯 ${en ? 'Starter Contract' : 'Hợp Đồng Tân Thủ'} — ${en ? cur.en : cur.vi}</strong>
+        <span>${en ? 'Reward' : 'Thưởng'}: ${en ? cur.rewEn : cur.rewVi}</span>
+      </div>
+      <button class="ship-btn" id="btnClaimFtue" ${cur.ok ? '' : 'disabled'}>${cur.ok ? (en ? 'Claim!' : 'Nhận!') : '...'}</button>
+    `;
+  }
+
   function renderBacklog() {
     const strip = document.getElementById('backlogStrip');
     if (!strip) return;
@@ -114,10 +224,18 @@ window.VibeCode.Views = (function () {
       const progLabel = t.kind === 'lines'
         ? `${bn.format(t.progress)}/${bn.format(t.goal)}`
         : `${Math.floor(t.progress)}/${t.goal} ${t.kind}`;
+      const langMatched = !!(t.reqLang && s.codeLang === t.reqLang);
+      const badgeTxt = t.langBadge || 'JS';
+      const langTitle = s.lang === 'en'
+        ? (langMatched ? `Matched ${t.langName}! +50% speed (2x Real Mode) & bonus ₡` : `Click to switch Editor to ${t.langName} for speed & ₡ bonus`)
+        : (langMatched ? `Khớp ${t.langName}! +50% tốc độ (x2 Real Mode) & thưởng ₡` : `Bấm để đổi Editor sang ${t.langName} ăn bonus tốc độ & ₡`);
 
       return `
-        <div class="ticket-card" data-ticket-uid="${t.uid}" style="border-left-color:${t.accent}">
-          <span class="ticket-code">${t.code}</span>
+        <div class="ticket-card ${t.isProductTicket ? 'prod-ticket' : ''}" data-ticket-uid="${t.uid}" style="border-left-color:${t.accent}">
+          <div class="ticket-top">
+            <span class="ticket-code">${t.code}</span>
+            ${t.reqLang ? `<button type="button" class="ticket-lang ${langMatched ? 'matched' : ''}" data-pick-lang="${t.reqLang}" title="${langTitle}">${langMatched ? '✓ ' : ''}${badgeTxt}</button>` : ''}
+          </div>
           <div class="ticket-title" title="${title}">${title}</div>
           <div class="ticket-bar"><div class="ticket-fill" style="width:${pct}%"></div></div>
           <div class="ticket-foot">
@@ -244,7 +362,25 @@ window.VibeCode.Views = (function () {
     }).join('');
   }
 
+  function updateActiveBoostStrip() {
+    const strip = document.getElementById('activeBoostStrip');
+    if (!strip) return;
+    const s = S();
+    const bn = BN();
+    const boosts = window.VibeCode.Data.BOOSTS;
+    const running = boosts
+      .filter(b => (s.boostTimers[b.id] || 0) > 0)
+      .map(b => `${b.icon} ${s.lang === 'vi' ? b.nameVi : b.nameEn}: ${bn.formatTime(s.boostTimers[b.id])}`);
+    if (running.length > 0) {
+      strip.hidden = false;
+      strip.textContent = `⚡ ${running.join(' • ')}`;
+    } else {
+      strip.hidden = true;
+    }
+  }
+
   function applyProgressiveVisibility() {
+    const s = S();
     const eco = Eco();
     const stage = eco.getUnlockedStage();
 
@@ -258,17 +394,18 @@ window.VibeCode.Views = (function () {
     const ariaBtn = document.getElementById('btnAriaDesk');
     if (ariaBtn) ariaBtn.hidden = stage < 2;
 
-    const boostsSec = document.getElementById('boostsSection');
-    if (boostsSec) boostsSec.hidden = stage < 3;
+    const vibeUnlocked = (s.mergesCount || 0) >= 1;
+    const boostsUnlocked = stage >= 3;
 
     const subBar = document.getElementById('shopSubtabs');
     if (subBar) {
       const vibeSub = subBar.querySelector('[data-sub="vibe"]');
       const boostSub = subBar.querySelector('[data-sub="boosts"]');
-      if (vibeSub) vibeSub.hidden = stage < 3;
-      if (boostSub) boostSub.hidden = stage < 3;
-      subBar.style.gridTemplateColumns = stage < 3 ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)';
-      if (stage < 3 && (shopSub === 'vibe' || shopSub === 'boosts')) {
+      if (vibeSub) vibeSub.hidden = !vibeUnlocked;
+      if (boostSub) boostSub.hidden = !boostsUnlocked;
+      const visibleCols = 2 + (vibeUnlocked ? 1 : 0) + (boostsUnlocked ? 1 : 0);
+      subBar.style.gridTemplateColumns = `repeat(${visibleCols}, 1fr)`;
+      if ((!vibeUnlocked && shopSub === 'vibe') || (!boostsUnlocked && shopSub === 'boosts')) {
         shopSub = 'tap';
         subBar.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.dataset.sub === 'tap'));
       }
@@ -288,13 +425,13 @@ window.VibeCode.Views = (function () {
     const en = S().lang === 'en';
     const msgs = {
       1: en ? '🔓 Unlocked: System Logs — tap red ERROR lines to Fix Bugs!' : '🔓 Đã mở: System Logs — chạm dòng đỏ để Fix Bug ăn thưởng!',
-      2: en ? '🔓 Unlocked: Backlog Tickets & Assistant Aria (Level/Ascension)!' : '🔓 Đã mở: Backlog Tickets & Trợ Lý Aria (Level / Chuyển Cấp)!',
-      3: en ? '🔓 Unlocked: Vibe Prompt, Tech Debt, VibeSystems & Boosts!' : '🔓 Đã mở: Vibe Prompt, Tech Debt, VibeSystems & Boosts!',
+      2: en ? '🔓 Unlocked: Backlog Tickets & Advisor Aria (Level/Ascension)!' : '🔓 Đã mở: Backlog Tickets & Trợ Lý Aria (Level / Chuyển Cấp)!',
+      3: en ? '🔓 Unlocked: Vibe Prompt, Review PR, Tech Debt & Shop Boosts!' : '🔓 Đã mở: Vibe Prompt, Review PR, Tech Debt & Shop Boosts!',
       4: en ? '🔓 Unlocked: Merge PR (Prestige), Ship Products & Roadmap!' : '🔓 Đã mở: Tab Merge PR (Prestige), Ra Mắt Sản Phẩm & Roadmap!'
     };
     if (msgs[stage]) {
       if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
-      showToast(msgs[stage]);
+      showToast(msgs[stage], true);
     }
   }
 
@@ -318,6 +455,7 @@ window.VibeCode.Views = (function () {
         <div>• <strong>+${pending} 🪙 Tech Coins</strong> (${en ? 'permanent' : 'vĩnh viễn'})</div>
         <div>• ${en ? 'Ship Product' : 'Ra mắt Sản phẩm'}: <strong>${product.icon} ${en ? product.nameEn : product.nameVi}</strong> (+${bn.format(product.usersBase)} users, +15% Global)</div>
         <div>• Sprint <strong>v${s.sprint}.0 → v${s.sprint + 1}.0</strong> (+35% Prestige Mult)</div>
+        ${(s.mergesCount || 0) === 0 ? `<div style="color:var(--accent)">• 🔓 ${en ? 'Unlocks <strong>♾️ VibeSys (Infra Scaling)</strong> in Shop!' : 'Mở khóa <strong>♾️ VibeSys (Hạ Tầng Đệ Quy)</strong> trong Shop!'}</div>` : ''}
       </div>
 
       <div class="aria-box" style="font-size:11px">
@@ -370,7 +508,19 @@ window.VibeCode.Views = (function () {
         if (window.VibeCode.Logs) {
           window.VibeCode.Logs.appendLine('TRACE', `PR MERGED -> main! Shipped ${res.product ? (en ? res.product.nameEn : res.product.nameVi) : 'Release'} (+${res.coinsGained} Tech Coins)`, false);
         }
-        showToast(`🚀 ${T('prMerged')} +${res.coinsGained} 🪙`);
+        const devoted = !!(window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode());
+        if (devoted) {
+          const prodNameVi = res.product ? res.product.nameVi : `Sprint v${res.newSprint - 1}.0`;
+          const prodNameEn = res.product ? res.product.nameEn : `Sprint v${res.newSprint - 1}.0`;
+          window.VibeCode.AriaExtras.addMemory('💖', `Cùng nhau Merge PR & ship ${prodNameVi}!`, `Merged PR & shipped ${prodNameEn} together!`);
+          window.VibeCode.Storage.save();
+          const line = window.VibeCode.AriaExtras.getDevotedReaction('merge');
+          if (window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', line, false);
+          showToast(line, true);
+        } else {
+          showToast(`🚀 ${T('prMerged')} +${res.coinsGained} 🪙${res.newSprint === 2 ? ' • 🔓 VibeSys Unlocked!' : ''}`, true);
+        }
+        applyProgressiveVisibility();
         renderAll();
       }
     });
@@ -417,6 +567,28 @@ window.VibeCode.Views = (function () {
     ctx.font = 'bold 22px monospace';
     ctx.fillText(`${rank.en}  •  Lv.${s.level || 1} (Ascension ${s.ascension || 0})  •  Sprint v${s.sprint}.0`, 56, 174);
 
+    // Mini 28-Day GitHub Contribution Heatmap (top-right of Dev Passport)
+    if (eco.getHeatmap28) {
+      const hm = eco.getHeatmap28();
+      const hmColors = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'];
+      ctx.fillStyle = '#8b949e';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`28D ACTIVITY • ${hm.dayStreak}D STREAK`, 844, 74);
+      ctx.textAlign = 'left';
+      hm.days.forEach((d, idx) => {
+        const col = idx % 14;
+        const row = Math.floor(idx / 14);
+        const rx = 624 + col * 16;
+        const ry = 84 + row * 16;
+        ctx.fillStyle = hmColors[d.level] || hmColors[0];
+        ctx.fillRect(rx, ry, 12, 12);
+        ctx.strokeStyle = '#30363d';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx, ry, 12, 12);
+      });
+    }
+
     const stats = [
       ['TOTAL LINES WRITTEN', bn.format(s.totalLines)],
       ['PRODUCTS / ACTIVE USERS', `${shippedCount} Apps • ${bn.formatInt(eco.getActiveUsers())}`],
@@ -446,9 +618,29 @@ window.VibeCode.Views = (function () {
       ctx.fillText(val, x + 16, y + 54);
     });
 
+    const allAch = (window.VibeCode.ExtraData && window.VibeCode.ExtraData.ACHIEVEMENTS) || [];
+    const earnedAch = allAch.filter(a => s.achievements && s.achievements[a.id]);
+    const badgeIcons = earnedAch.map(a => a.icon).join(' ');
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText(
+      `BADGES (${earnedAch.length}/${allAch.length}): ${badgeIcons || 'No badges yet — keep shipping!'}`,
+      56,
+      462
+    );
+
     ctx.fillStyle = '#8b949e';
-    ctx.font = '15px monospace';
-    ctx.fillText('vibecode-idle-tycoon.pages.dev  •  Verified Local Build', 56, 488);
+    ctx.font = '14px monospace';
+    ctx.fillText('vibecode-idle-tycoon.pages.dev  •  Verified Local Build', 56, 492);
+
+    if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode()) {
+      const aName = (s.assistant && s.assistant.name) || 'Aria';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#f472b6';
+      ctx.font = 'bold 14px monospace';
+      ctx.fillText(`💖 Co-built with ${aName}`, 844, 492);
+      ctx.textAlign = 'left';
+    }
 
     const dataUrl = c.toDataURL('image/png');
     openModal(en ? '📸 Dev Empire Card' : '📸 Thẻ Đế Chế Lập Trình', `
@@ -477,17 +669,11 @@ window.VibeCode.Views = (function () {
     const cp2 = !!s.claimedCheckpoints[`s${s.sprint}_cp2`];
 
     const subBar = `
-      <div class="subtabs" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="subtabs" style="grid-template-columns:1fr 1fr">
         <button class="subtab ${mergeSub === 'pr' ? 'active' : ''}" data-msub="pr">⑂ Pull Request</button>
         <button class="subtab ${mergeSub === 'roadmap' ? 'active' : ''}" data-msub="roadmap">🗺️ Roadmap</button>
-        <button class="subtab ${mergeSub === 'stock' ? 'active' : ''}" data-msub="stock">📈 VibeStock</button>
       </div>
     `;
-
-    if (mergeSub === 'stock' && window.VibeCode.StockUI) {
-      el.innerHTML = subBar + window.VibeCode.StockUI.renderHtml();
-      return;
-    }
 
     if (mergeSub === 'roadmap' && window.VibeCode.RoadmapView) {
       el.innerHTML = subBar + window.VibeCode.RoadmapView.renderHtml();
@@ -496,13 +682,17 @@ window.VibeCode.Views = (function () {
 
     el.innerHTML = subBar + `
       <div class="pr-card">
-        <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <div class="pr-title">Release: Sprint Integration v${s.sprint}.0</div>
-          <div class="pr-meta" style="margin-top:6px">
-            <span class="pr-pill ${ready ? 'ready' : ''}">${ready ? '● Open (Ready)' : '◌ Draft'}</span>
-            <span>developer wants to merge into</span>
-            <span class="pr-branch">main</span> ← <span class="pr-branch">epic/sprint-${s.sprint}</span>
-          </div>
+          <button type="button" class="hint-dot-btn" data-hint-toggle="hint-pr-warn" title="${T('destructiveTitle')}">⚠️ ?</button>
+        </div>
+        <div id="hint-pr-warn" class="hint-pop warn" hidden>
+          <strong>⚠️ ${T('destructiveTitle')}:</strong> ${T('destructiveDesc')}
+        </div>
+        <div class="pr-meta" style="margin-top:-6px">
+          <span class="pr-pill ${ready ? 'ready' : ''}">${ready ? '● Open (Ready)' : '◌ Draft'}</span>
+          <span>merge into</span>
+          <span class="pr-branch">main</span> ← <span class="pr-branch">epic/sprint-${s.sprint}</span>
         </div>
 
         <div class="pr-mod">
@@ -514,11 +704,6 @@ window.VibeCode.Views = (function () {
           <div style="font-size:10.5px;color:var(--green);font-weight:800">🚀 ${en ? 'PRODUCT TO SHIP ON MERGE' : 'SẢN PHẨM RA MẮT KHI MERGE'}</div>
           <div style="font-weight:800;font-size:13px;margin-top:2px">${product.icon} ${en ? product.nameEn : product.nameVi}</div>
           <div style="font-size:10.5px;color:var(--text-dim)">${en ? product.descEn : product.descVi} • <strong>+${bn.format(product.usersBase)} users & +15% Global</strong></div>
-        </div>
-
-        <div class="pr-warn">
-          <strong>⚠️ ${T('destructiveTitle')}</strong>
-          <span>${T('destructiveDesc')}</span>
         </div>
 
         <div class="pr-checks">
@@ -538,7 +723,7 @@ window.VibeCode.Views = (function () {
 
         <div class="pr-status ${ready ? 'ready' : 'blocked'}">
           <span>${ready ? '✅' : '❌'}</span>
-          <span>${ready ? `${T('mergeReady')} (+${pending} 🪙 Tech Coins)` : T('mergeBlocked')}</span>
+          <span>${ready ? `${T('mergeReady')} (+${pending} 🪙 Tech Coins${(s.techDebt || 0) <= 25 ? ' • ✨ +15% Clean' : ''})` : T('mergeBlocked')}</span>
         </div>
 
         <button id="btnDoMerge" class="merge-btn" ${ready ? '' : 'disabled'}>
@@ -570,69 +755,60 @@ window.VibeCode.Views = (function () {
       { id: 'matrix-green', label: 'Matrix Green' }
     ];
 
+    const pwaTip = en
+      ? 'Install VibeCode Empire to your Home Screen for full-screen gameplay, App Icon, and 100% Offline support!'
+      : 'Cài VibeCode Empire lên Màn hình chính để chơi toàn màn hình, có Icon riêng và chạy 100% Offline!';
+
     el.innerHTML = `
-      <div class="info-card">
-        <h3><span>👤 ${en ? 'DEVELOPER PROFILE' : 'HỒ SƠ LẬP TRÌNH VIÊN'}</span><span>${curRank.icon} ${en ? curRank.en : curRank.vi}</span></h3>
-        <div style="display:flex;gap:6px;margin-bottom:8px">
-          <input id="playerNameInput" class="name-input" maxlength="24" value="${(s.playerName || 'Dev Tycoon').replace(/"/g, '&quot;')}" placeholder="${en ? 'Name on Certificate...' : 'Tên trên Chứng Chỉ...'}"/>
-          <button id="btnSaveName" class="act-btn">${en ? 'Save' : 'Lưu tên'}</button>
+      <div class="info-card compact-card">
+        <h3><span>👤 ${en ? 'PROFILE & THEME' : 'HỒ SƠ & GIAO DIỆN'}</span><span>${curRank.icon} ${en ? curRank.en : curRank.vi}</span></h3>
+        <div style="display:flex;gap:5px;margin-bottom:7px">
+          <input id="playerNameInput" class="name-input" style="padding:5px 8px;font-size:11.5px" maxlength="24" value="${(s.playerName || 'Dev Tycoon').replace(/"/g, '&quot;')}" placeholder="${en ? 'Name on Certificate...' : 'Tên trên Chứng Chỉ...'}"/>
+          <button id="btnSaveName" class="act-btn" style="padding:5px 9px">${en ? 'Save' : 'Lưu'}</button>
+          <button id="btnEmpireCard" class="btn-sec" style="padding:5px 8px;border-color:var(--accent);color:var(--accent);white-space:nowrap" title="${en ? 'Export Shareable Dev Empire Card (PNG)' : 'Xuất Thẻ Đế Chế Lập Trình (PNG)'}">📸 PNG</button>
         </div>
-        <button id="btnEmpireCard" class="btn-sec" style="width:100%;border-color:var(--accent);color:var(--accent)">
-          📸 ${en ? 'Export Shareable Dev Empire Card (PNG)' : 'Xuất Thẻ Đế Chế Lập Trình (PNG)'}
-        </button>
-      </div>
-
-      <div class="info-card">
-        <h3><span>📖 ${en ? 'YOUR STORY (14 CHAPTERS)' : 'CỐT TRUYỆN (14 CHƯƠNG)'}</span><span>${unlockedStories}/14</span></h3>
-        <div class="story-list">
-          ${stories.map(ch => {
-            const unlocked = s.totalLines >= ch.reqLines;
-            const claimed = !!(s.claimedStories && s.claimedStories[ch.id]);
-            const rewTxt = ch.rewardCoins ? `+${ch.rewardCoins}🪙` : `+${ch.rewardCommits}₡`;
-            return `
-              <div class="story-row ${unlocked ? 'unlocked' : 'locked'}">
-                <div class="story-head">
-                  <strong>${unlocked ? '📘' : '🔒'} Ch.${ch.id}: ${ch.title}</strong>
-                  ${unlocked && !claimed
-                    ? `<button class="ship-btn" data-claim-story="${ch.id}">${en ? 'Claim' : 'Nhận'} ${rewTxt}</button>`
-                    : `<span style="font-size:10px;color:var(--text-dim)">${claimed ? (en ? '✓ Claimed' : '✓ Đã nhận') : bn.format(ch.reqLines) + ' lines'}</span>`}
-                </div>
-                <div class="story-sub">${unlocked ? (en ? ch.subEn : ch.subVi) : '???'}</div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
-
-      <div class="info-card">
-        <h3>🎨 STYLE / IDE THEMES</h3>
-        <div class="theme-grid">
+        <div class="theme-grid theme-grid-compact">
           ${themes.map(th => `
             <button class="theme-btn ${s.theme === th.id ? 'active' : ''}" data-theme-pick="${th.id}">${th.label}</button>
           `).join('')}
         </div>
       </div>
 
-      <div class="info-card">
-        <h3>📊 ${en ? 'EMPIRE STATS' : 'THỐNG KÊ ĐẾ CHẾ'}</h3>
-        <div class="stats-grid">
-          <div class="stat-cell"><span>${en ? 'Total Lines Written' : 'Tổng Lines đã viết'}</span><strong>${bn.format(s.totalLines)}</strong></div>
-          <div class="stat-cell"><span>${en ? 'Total Taps / Crits' : 'Tổng Tap / Crit'}</span><strong>${bn.formatInt(s.stats.taps)} / ${bn.formatInt(s.stats.crits)}</strong></div>
-          <div class="stat-cell"><span>${en ? 'Products / Users' : 'Sản phẩm / Users'}</span><strong>${shippedCount} / ${bn.formatInt(eco.getActiveUsers())}</strong></div>
-          <div class="stat-cell"><span>${en ? 'Knowledge Bonus' : 'Kiến thức Learn'}</span><strong>+${lessonCount * 3}% (${lessonCount}/25)</strong></div>
-          <div class="stat-cell"><span>${en ? 'Bugs Squashed' : 'Bug đã diệt'}</span><strong>${bn.formatInt(s.stats.bugsFixed)}</strong></div>
-          <div class="stat-cell"><span>${en ? 'PR Reviews / SEV-1' : 'Review PR / SEV-1'}</span><strong>${s.stats.reviewsPassed || 0} / ${s.stats.sev1Saved || 0}</strong></div>
-          <div class="stat-cell"><span>${en ? 'PRs Merged' : 'PR đã Merge'}</span><strong>${s.mergesCount}</strong></div>
-          <div class="stat-cell"><span>${en ? 'Best WPM / Files Run' : 'WPM Cao Nhất / Chạy File'}</span><strong>${s.stats.bestWpm || 0} WPM / ${s.stats.filesRun || 0}</strong></div>
-          <div class="stat-cell"><span>${en ? 'Pomodoro Focus' : 'Phiên Pomodoro'}</span><strong>${s.stats.pomodoroDone || 0} (${s.stats.focusMinutes || 0}m)</strong></div>
-          <div class="stat-cell"><span>${en ? 'Play Time' : 'Thời gian chơi'}</span><strong>${bn.formatTime(s.stats.playSeconds)}</strong></div>
+      <div class="info-card compact-card">
+        <h3><span>📖 ${en ? 'YOUR STORY' : 'CỐT TRUYỆN'}</span><span>${unlockedStories}/${stories.length}</span></h3>
+        <div class="story-list">
+          ${(() => {
+            const visible = stories.filter(c => s.totalLines >= c.reqLines);
+            const nextLocked = stories.find(c => s.totalLines < c.reqLines);
+            return visible.map(ch => {
+              const claimed = !!(s.claimedStories && s.claimedStories[ch.id]);
+              const rewTxt = ch.rewardCoins ? `+${ch.rewardCoins}🪙` : `+${ch.rewardCommits}₡`;
+              return `
+                <div class="story-row unlocked">
+                  <div class="story-head">
+                    <strong>📘 Ch.${ch.id}: ${ch.title}</strong>
+                    ${!claimed
+                      ? `<button class="ship-btn" data-claim-story="${ch.id}">${en ? 'Claim' : 'Nhận'} ${rewTxt}</button>`
+                      : `<span style="font-size:10px;color:var(--green)">${en ? '✓ Claimed' : '✓ Đã nhận'}</span>`}
+                  </div>
+                  <div class="story-sub">${en ? ch.subEn : ch.subVi}</div>
+                </div>
+              `;
+            }).join('') + (nextLocked ? `
+              <div class="story-row locked">
+                <div class="story-head">
+                  <strong>🔒 Ch.${nextLocked.id}: ${en ? 'Next Chapter' : 'Chương tiếp theo'}</strong>
+                  <span style="font-size:10px;color:var(--text-dim)">${bn.format(nextLocked.reqLines)} lines</span>
+                </div>
+              </div>` : '');
+          })()}
         </div>
       </div>
 
-      <div class="info-card">
-        <h3><span>🏆 ${en ? 'CAREER RANKS (ARIA ASCENSION)' : 'CẤP BẬC SỰ NGHIỆP (CHUYỂN CẤP)'}</span><span>Asc.${curAsc}</span></h3>
+      <div class="info-card compact-card">
+        <h3><span>🏆 ${en ? 'CAREER RANKS' : 'CẤP BẬC SỰ NGHIỆP'}</span><span>${Math.min(curAsc + 1, playerTiers.length)}/${playerTiers.length} • Asc.${curAsc}</span></h3>
         <div class="rank-list">
-          ${playerTiers.map((r, idx) => {
+          ${playerTiers.slice(0, Math.min(curAsc + 1, playerTiers.length)).map((r, idx) => {
             const isCur = curAsc === idx;
             const reached = curAsc > idx;
             const reqLabel = idx === 0
@@ -650,31 +826,92 @@ window.VibeCode.Views = (function () {
               <span>${curRank.icon} ${en ? curRank.en : curRank.vi}</span>
               <span>Asc.${curAsc} (∞)</span>
             </div>
-          ` : ''}
+          ` : `
+            <div class="rank-row" style="opacity:0.65">
+              <span>🔒 ${en ? 'Next Career Rank' : 'Cấp bậc tiếp theo'}</span>
+              <span>${en ? `Asc.${curAsc + 1} (Lv.${(curAsc + 1) * 10})` : `Chuyển cấp ${curAsc + 1} (Lv.${(curAsc + 1) * 10})`}</span>
+            </div>
+          `}
         </div>
       </div>
 
-      <div class="info-card">
-        <h3>📲 ${en ? 'INSTALL AS APP (PWA)' : 'CÀI ĐẶT THÀNH APP (PWA)'}</h3>
-        <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">
-          ${en
-            ? 'Install VibeCode Empire to your Home Screen for full-screen gameplay, App Icon, and 100% Offline support!'
-            : 'Cài VibeCode Empire lên Màn hình chính điện thoại/máy tính để chơi toàn màn hình, có Icon riêng và chạy 100% Offline!'}
+      <div class="info-card compact-card">
+        <h3><span>📊 ${en ? 'EMPIRE STATS' : 'THỐNG KÊ ĐẾ CHẾ'}</span><span>⏱ ${bn.formatTime(s.stats.playSeconds)}</span></h3>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-cell"><span>${en ? 'Total Lines' : 'Tổng Lines'}</span><strong>${bn.format(s.totalLines)}</strong></div>
+          <div class="stat-cell"><span>${en ? 'Taps / Crits' : 'Tap / Crit'}</span><strong>${bn.formatInt(s.stats.taps)} / ${bn.formatInt(s.stats.crits)}</strong></div>
+          <div class="stat-cell"><span>${en ? 'Products / DAU' : 'Sản phẩm / DAU'}</span><strong>${shippedCount} / ${bn.formatInt(eco.getActiveUsers())}</strong></div>
+          <div class="stat-cell"><span>${en ? 'Learn Bonus' : 'Kiến thức'}</span><strong>+${lessonCount * 3}% (${lessonCount}/25)</strong></div>
+          <div class="stat-cell"><span>${en ? 'Bugs / PR / SEV-1' : 'Bug / PR / SEV-1'}</span><strong>${bn.formatInt(s.stats.bugsFixed)} / ${s.stats.reviewsPassed || 0} / ${s.stats.sev1Saved || 0}</strong></div>
+          <div class="stat-cell"><span>${en ? 'PR Merged / WPM' : 'Merge / WPM'}</span><strong>${s.mergesCount} / ${s.stats.bestWpm || 0} WPM</strong></div>
+          <div class="stat-cell"><span>${en ? 'Files Run' : 'Chạy File'}</span><strong>${s.stats.filesRun || 0}</strong></div>
+          <div class="stat-cell"><span>${en ? 'Pomodoro Focus' : 'Pomodoro'}</span><strong>${s.stats.pomodoroDone || 0} (${s.stats.focusMinutes || 0}m)</strong></div>
         </div>
-        <button id="btnInstallPwa" class="act-btn" style="width:100%;padding:9px">
+        ${(() => {
+          if (!eco.getMultiplierBreakdown) return '';
+          const mb = eco.getMultiplierBreakdown();
+          return `
+            <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border)">
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim)">
+                <span>👆 Tap ${mb.tapPct}%</span>
+                <strong style="color:var(--accent)">${en ? 'Total Mult' : 'Tổng Hệ Số'}: x${bn.format(mb.totalMult)}</strong>
+                <span>⚙️ Auto ${mb.autoPct}%</span>
+              </div>
+              <div class="analytics-bar-track">
+                <div class="analytics-tap" style="width:${mb.tapPct}%"></div>
+                <div class="analytics-auto" style="width:${mb.autoPct}%"></div>
+              </div>
+              <div class="mult-chips">
+                ${mb.items.filter(x => x.v > 1.005).map(x => `<span class="mult-chip">${x.k} ×${bn.format(x.v)}</span>`).join('') || `<span class="mult-chip">Base ×1</span>`}
+              </div>
+            </div>
+          `;
+        })()}
+        ${(() => {
+          if (!eco.getHeatmap28) return '';
+          const hm = eco.getHeatmap28();
+          return `
+            <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border)">
+              <div class="heatmap-head">
+                <span>🟩 ${en ? '28-Day Dev Contributions' : 'Biểu Đồ Chăm Chỉ 28 Ngày'}</span>
+                <strong>🔥 ${hm.dayStreak} ${en ? 'day streak' : 'ngày liên tiếp'}</strong>
+              </div>
+              <div class="heatmap-grid">
+                ${hm.days.map(d => `<span class="hm-cell lv-${d.level}" title="${d.key}: ${d.pts} ${en ? 'actions' : 'hoạt động'}"></span>`).join('')}
+              </div>
+            </div>
+          `;
+        })()}
+      </div>
+
+      <div class="info-card compact-card">
+        ${(() => {
+          const allAch = (window.VibeCode.ExtraData && window.VibeCode.ExtraData.ACHIEVEMENTS) || [];
+          const unlockedAch = allAch.filter(a => s.achievements && s.achievements[a.id]);
+          const nextAch = allAch.find(a => !(s.achievements && s.achievements[a.id]));
+          return `
+            <h3><span>🏅 ${en ? 'DEV ACHIEVEMENTS' : 'THÀNH TỰU DEV'}</span><span>${unlockedAch.length}/${allAch.length} • +${unlockedAch.length * 2}%</span></h3>
+            <div class="ach-grid">
+              ${unlockedAch.map(a => `
+                <span class="ach-badge" title="${en ? a.descEn : a.descVi}">${a.icon} ${en ? a.nameEn : a.nameVi}</span>
+              `).join('')}
+              ${nextAch ? `<span class="ach-badge locked" title="${en ? nextAch.descEn : nextAch.descVi}">🔒 ${en ? nextAch.descEn : nextAch.descVi}</span>` : ''}
+            </div>
+          `;
+        })()}
+      </div>
+
+      <div class="info-card compact-card">
+        <h3>
+          <span>💾 ${en ? 'APP & SAVE' : 'ỨNG DỤNG & LƯU GAME'}</span>
+          <button type="button" class="hint-dot-btn" data-hint-toggle="hint-shortcuts" title="${en ? 'Keyboard Shortcuts' : 'Xem phím tắt nhanh'}">⌨️ ?</button>
+        </h3>
+        <div id="hint-shortcuts" class="hint-pop" hidden>
+          ⌨️ ${en ? 'Esc (Close) • Alt+R (Refactor) • Alt+P (Review PR) • Alt+V (Vibe) • Alt+C (Chat)' : 'Esc (Đóng) • Alt+R (Refactor) • Alt+P (Review PR) • Alt+V (Vibe) • Alt+C (Chat)'}
+        </div>
+        <button id="btnInstallPwa" class="act-btn" style="width:100%;padding:8px;margin-bottom:7px" title="${pwaTip}">
           📲 ${en ? 'Install App Now (iOS / Android / PC)' : 'Cài Thành App Ngay (iOS / Android / PC)'}
         </button>
-      </div>
-
-      <div class="info-card">
-        <h3>💾 ${en ? 'SAVE & SETTINGS' : 'LƯU GAME & CÀI ĐẶT'}</h3>
-        <div style="margin-bottom:8px">
-          <button class="btn-sec" id="btnToggleAllPanels" style="width:100%">
-            ${s.showAllPanels
-              ? (en ? '👁️ All Panels Shown (Sandbox UI: ON)' : '👁️ Đang hiện toàn bộ tính năng (BẬT)')
-              : (en ? '🔓 Unlock All UI Panels Immediately' : '🔓 Hiện ngay toàn bộ tính năng (Bỏ qua mở dần)')}
-          </button>
-        </div>
         <div class="save-actions">
           <button class="btn-sec" id="btnExportSave">Export Base64</button>
           <button class="btn-sec" id="btnImportSave">Import Base64</button>
@@ -693,16 +930,6 @@ window.VibeCode.Views = (function () {
     });
 
     el.querySelector('#btnEmpireCard').addEventListener('click', openEmpireCardModal);
-
-    el.querySelector('#btnToggleAllPanels').addEventListener('click', () => {
-      s.showAllPanels = !s.showAllPanels;
-      window.VibeCode.Storage.save();
-      applyProgressiveVisibility();
-      renderMore();
-      showToast(s.showAllPanels
-        ? (en ? '👁️ All panels unlocked!' : '👁️ Đã hiện toàn bộ bảng tính năng!')
-        : (en ? '✨ Progressive unlock restored' : '✨ Đã bật lại mở khóa theo tiến trình'));
-    });
 
     el.querySelector('#btnInstallPwa').addEventListener('click', async () => {
       const en = S().lang === 'en';
@@ -806,9 +1033,6 @@ window.VibeCode.Views = (function () {
   }
 
   function switchTab(tabId) {
-    if (tabId === 'merge' && Eco().getUnlockedStage() < 4 && mergeSub !== 'stock') {
-      mergeSub = 'stock';
-    }
     activeTab = tabId;
     document.querySelectorAll('.tab-panel').forEach(p => {
       p.classList.toggle('active', p.id === `tab-${tabId}`);
@@ -820,7 +1044,7 @@ window.VibeCode.Views = (function () {
   }
 
   function openMergeSub(subId) {
-    mergeSub = subId || 'stock';
+    mergeSub = (subId === 'roadmap' || subId === 'stock') ? subId : 'pr';
     switchTab('merge');
   }
 
@@ -859,11 +1083,8 @@ window.VibeCode.Views = (function () {
       if (needsRebuild) renderBacklog();
     }
 
-    // Boost timers
-    const running = d.BOOSTS.filter(b => s.boostTimers[b.id] > 0)
-      .map(b => `${b.icon} ${bn.formatTime(s.boostTimers[b.id])}`).join(' • ');
-    const st = document.getElementById('activeBoostStatus');
-    if (st) st.textContent = running;
+    // Boost timers (compact active strip on left + Shop->Boosts cards)
+    updateActiveBoostStrip();
 
     document.querySelectorAll('[data-boost]').forEach(btn => {
       const id = btn.dataset.boost;
@@ -922,7 +1143,7 @@ window.VibeCode.Views = (function () {
   function renderAll() {
     updateHudOnly();
     renderBacklog();
-    renderBoosts('boostsList');
+    updateActiveBoostStrip();
     renderActiveSubView();
   }
 
@@ -938,6 +1159,7 @@ window.VibeCode.Views = (function () {
       langSelect.addEventListener('change', () => {
         S().codeLang = langSelect.value;
         window.VibeCode.Editor.loadLanguage(S().codeLang);
+        renderBacklog();
       });
     }
 
@@ -989,12 +1211,29 @@ window.VibeCode.Views = (function () {
         }
         return;
       }
+      const pickLangBtn = e.target.closest('[data-pick-lang]');
+      if (pickLangBtn) {
+        const nextLang = pickLangBtn.dataset.pickLang;
+        S().codeLang = nextLang;
+        const sel = document.getElementById('langSelect');
+        if (sel) sel.value = nextLang;
+        if (window.VibeCode.Editor) window.VibeCode.Editor.loadLanguage(nextLang);
+        if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(true);
+        const sn = window.VibeCode.Snippets && window.VibeCode.Snippets[nextLang];
+        const en = S().lang === 'en';
+        showToast(en
+          ? `⚡ Switched to ${sn ? sn.name : nextLang} — Ticket speed bonus active!`
+          : `⚡ Đã đổi sang ${sn ? sn.name : nextLang} — Kích hoạt bonus tốc độ Ticket!`);
+        renderBacklog();
+        return;
+      }
       const shipBtn = e.target.closest('[data-ship]');
       if (shipBtn) {
         const t = Eco().shipTicket(shipBtn.dataset.ship);
         if (t) {
           if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
-          showToast(`📦 Shipped ${t.code}!`);
+          const bonusTxt = t.stackBonusCommits ? ` • +${t.stackBonusCommits}₡ Stack Match!` : '';
+          showToast(`📦 Shipped ${t.code}!${bonusTxt}`);
           renderAll();
         }
         return;
@@ -1011,7 +1250,50 @@ window.VibeCode.Views = (function () {
       const msubBtn = e.target.closest('[data-msub]');
       if (msubBtn) { mergeSub = msubBtn.dataset.msub; renderMerge(); return; }
 
-      if (window.VibeCode.StockUI && window.VibeCode.StockUI.handleWorkspaceClick(e)) {
+      const qSkill = e.target.closest('[data-qskill]');
+      if (qSkill) {
+        const sk = qSkill.dataset.qskill;
+        if (sk === 'coffee' && window.VibeCode.Progression) {
+          const res = window.VibeCode.Progression.brewCoffee();
+          if (res) {
+            if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
+            showToast(S().lang === 'en' ? `☕ Coffee Boost x${res.mult} (${res.dur}s) & -15% Debt!` : `☕ Cà Phê x${res.mult} (${res.dur}s) & -15% Debt!`);
+            renderAll();
+          }
+        } else if (sk === 'auto_boost' || sk === 'tap_boost') {
+          if (Eco().activateBoost(sk)) {
+            if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
+            showToast('⚡ Boost Activated!');
+            renderAll();
+          }
+        } else if (sk === 'refactor') {
+          const res = Eco().performRefactor();
+          if (res) {
+            if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
+            showToast(S().lang === 'en'
+              ? `🧹 Refactored! -${res.reduced}% Debt • Clean Code +20% (35s)`
+              : `🧹 Đã Refactor! -${res.reduced}% Debt • Code Sạch +20% (35s)`);
+            if (window.VibeCode.EventsUI) {
+              window.VibeCode.EventsUI.renderTechDebtBar();
+              window.VibeCode.EventsUI.renderEventBar();
+            }
+            renderAll();
+          }
+        }
+        return;
+      }
+
+      if (e.target.closest('#btnClaimFtue')) {
+        const steps = getFtueSteps();
+        const cur = steps[S().ftueStep || 0];
+        if (cur && cur.ok) {
+          cur.grant();
+          S().ftueStep = (S().ftueStep || 0) + 1;
+          window.VibeCode.Storage.save();
+          if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
+          showToast(S().lang === 'en' ? `🎯 Starter Contract complete: ${cur.rewEn}!` : `🎯 Hoàn thành Hợp Đồng Tân Thủ: ${cur.rewVi}!`);
+          renderAll();
+        }
         return;
       }
 
@@ -1136,8 +1418,79 @@ window.VibeCode.Views = (function () {
       if (e.target.id === 'modalOverlay') closeModal();
     });
 
+    // Global delegated toggle for compact collapsible section hints
+    document.addEventListener('click', (e) => {
+      const hBtn = e.target.closest('[data-hint-toggle]');
+      if (!hBtn) return;
+      const target = document.getElementById(hBtn.dataset.hintToggle);
+      if (!target) return;
+      target.hidden = !target.hidden;
+      hBtn.classList.toggle('active', !target.hidden);
+      if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(!target.hidden);
+    });
+
     if (window.innerWidth >= 960) switchTab('shop');
     else switchTab('code');
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 960 && activeTab === 'code') {
+        switchTab('shop');
+      }
+    });
+
+    // Dev Keyboard Shortcuts (Esc to close overlays; Alt+R/P/V/C for quick actions)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const modal = document.getElementById('modalOverlay');
+        if (modal && !modal.hidden) { closeModal(); return; }
+        const focusOv = document.getElementById('focusCompanion');
+        if (focusOv && !focusOv.hidden && window.VibeCode.PomodoroUI && window.VibeCode.PomodoroUI.setFocusView) {
+          window.VibeCode.PomodoroUI.setFocusView(false);
+          return;
+        }
+        const chatDr = document.getElementById('ariaChatDrawer');
+        if (chatDr && !chatDr.hidden && window.VibeCode.AssistantUI) {
+          window.VibeCode.AssistantUI.toggleChat(false);
+        }
+        return;
+      }
+
+      if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+        const tag0 = (e.target && e.target.tagName) || '';
+        if (tag0 !== 'INPUT' && tag0 !== 'TEXTAREA' && tag0 !== 'SELECT' && S().typingMode !== 'real') {
+          const modal = document.getElementById('modalOverlay');
+          if (!modal || modal.hidden) {
+            const k0 = e.key.toLowerCase();
+            if (k0 === '1') { switchTab('code'); return; }
+            if (k0 === '2') { switchTab('shop'); return; }
+            if (k0 === '3') { switchTab('merge'); return; }
+            if (k0 === '4') { switchTab('learn'); return; }
+            if (k0 === '5') { switchTab('more'); return; }
+            if (k0 === 'a' && window.VibeCode.AssistantUI) { window.VibeCode.AssistantUI.openPanel(); return; }
+          }
+        }
+      }
+
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      const k = e.key.toLowerCase();
+      if (k === 'r' && Eco().getUnlockedStage() >= 3) {
+        e.preventDefault();
+        const refBtn = document.getElementById('btnRefactorDebt');
+        if (refBtn && !refBtn.disabled) refBtn.click();
+      } else if (k === 'p' && Eco().getUnlockedStage() >= 3) {
+        e.preventDefault();
+        if (window.VibeCode.EventsUI) window.VibeCode.EventsUI.openPrReview();
+      } else if (k === 'v' && Eco().getUnlockedStage() >= 3) {
+        e.preventDefault();
+        if (window.VibeCode.EventsUI) window.VibeCode.EventsUI.openVibePrompt();
+      } else if (k === 'c') {
+        e.preventDefault();
+        if (window.VibeCode.AssistantUI) window.VibeCode.AssistantUI.toggleChat();
+      }
+    });
   }
 
   return {

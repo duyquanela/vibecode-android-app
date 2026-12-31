@@ -19,6 +19,10 @@ window.VibeCode.DeskCanvas = (function () {
   const ARIA_BOX   = { x: 218, y: 16, w: 38, h: 62 };
   const BOT_BOX    = { x: 262, y: 28, w: 36, h: 46 };
 
+  function isDevoted() {
+    return !!(window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode());
+  }
+
   function pickBotQuote() {
     const d = window.VibeCode.Data;
     const isEn = window.VibeCode.State && window.VibeCode.State.data.lang === 'en';
@@ -104,9 +108,13 @@ window.VibeCode.DeskCanvas = (function () {
         color: isCrit ? '#f2cc60' : '#3fb950'
       });
     }
-    // Affection Lv.6+ perk: Aria shoots hearts & fireworks on every Crit!
-    if (isCrit && window.VibeCode.Progression && window.VibeCode.Progression.getAffectionInfo().lv >= 6) {
+    // Crit celebration burst on desk!
+    if (isCrit && isDevoted()) {
       spawnAriaHearts(3);
+      ariaMood = 'love';
+      ariaMoodTimer = Math.max(ariaMoodTimer, 1.4);
+    } else if (isCrit && window.VibeCode.Progression && (window.VibeCode.State.data.ascension || 0) >= 1) {
+      spawnAriaHearts(2);
     }
   }
 
@@ -129,7 +137,7 @@ window.VibeCode.DeskCanvas = (function () {
     ariaMood = 'love';
     ariaMoodTimer = 5;
     for (let i = 0; i < 14; i++) {
-      ariaHearts.push({
+      hearts.push({
         x: 236 + (Math.random() - 0.5) * 32,
         y: 36 + (Math.random() - 0.5) * 14,
         vx: (Math.random() - 0.5) * 28,
@@ -173,6 +181,22 @@ window.VibeCode.DeskCanvas = (function () {
       px(10, 10, 58, 2, '#334155');
       px(10, 54, 58, 2, '#334155');
       px(38, 12, 2, 42, '#334155');
+      // P2-1: Living Pixel Skyline peeking through window as Empire progresses!
+      const s0 = window.VibeCode.State.data;
+      const litLvl = Math.min(4, (s0.mergesCount || 0) + (Object.keys(s0.autoLevels || {}).length > 0 ? 1 : 0) + ((s0.level || 1) >= 5 ? 1 : 0));
+      if (litLvl >= 1) {
+        px(15, 42, 9, 12, '#0f172a');
+        px(26, 38, 10, 16, '#1e293b');
+        px(42, 40, 11, 14, '#0f172a');
+        px(55, 44, 8, 10, '#1e293b');
+        const blink = Math.floor(time * 2) % 2 === 0;
+        px(18, 45, 2, 2, '#facc15');
+        px(29, 41, 2, 2, blink ? '#38bdf8' : '#facc15');
+        if (litLvl >= 2) {
+          px(45, 43, 2, 2, '#3fb950');
+          px(57, 47, 2, 2, '#e879f9');
+        }
+      }
     } else if (tier === 1) {
       px(0, 0, 320, 104, pal.wall);
       const hue = Math.floor((time * 45) % 360);
@@ -181,6 +205,14 @@ window.VibeCode.DeskCanvas = (function () {
       px(12, 28, 44, 34, pal.sky);
       px(12, 48, 44, 14, pal.skyLow);
       px(18, 33, 7, 7, pal.sun);
+      // Living city silhouette & drifting cloud
+      const c1 = 16 + Math.floor((time * 3) % 24);
+      px(c1, 36, 10, 3, 'rgba(255,255,255,0.55)');
+      px(15, 50, 9, 12, '#0f172a');
+      px(27, 46, 11, 16, '#1e293b');
+      px(41, 49, 11, 13, '#0f172a');
+      px(30, 49, 2, 2, '#facc15');
+      px(44, 52, 2, 2, '#38bdf8');
       px(11, 27, 46, 2, '#475569');
       px(11, 62, 46, 2, '#475569');
     } else if (tier === 2) {
@@ -188,12 +220,19 @@ window.VibeCode.DeskCanvas = (function () {
       px(10, 6, 300, 62, pal.sky);
       px(10, 40, 300, 28, pal.skyLow);
       px(22, 12, 10, 10, pal.sun);
+      // Drifting pixel clouds + flying delivery drone across the skyline!
+      const cloudX = 14 + Math.floor((time * 6) % 270);
+      px(cloudX, 14, 18, 4, 'rgba(255,255,255,0.45)');
+      const droneX = 14 + Math.floor((time * 24) % 280);
+      const droneY = 20 + Math.sin(time * 5) * 2;
+      px(droneX, droneY, 6, 2, '#38bdf8');
+      px(droneX + 2, droneY + 2, 2, 2, '#facc15');
       const bldgs = [[14,28,22],[40,18,26],[70,32,20],[94,14,24],[124,24,26],[156,16,28],[190,26,24],[222,20,26],[254,28,22],[282,22,24]];
       bldgs.forEach(([bx, by, bw], idx) => {
         px(bx, by, bw, 68 - by, pal.isNight ? '#131d36' : '#1e293b');
         for (let wy = by + 4; wy < 62; wy += 6) {
           for (let wx = bx + 3; wx < bx + bw - 4; wx += 6) {
-            const lit = pal.isNight ? ((wx + wy + idx) % 3 !== 0) : ((wx + idx) % 4 === 0);
+            const lit = pal.isNight ? ((wx + wy + idx + Math.floor(time * 0.5)) % 3 !== 0) : ((wx + idx) % 4 === 0);
             if (lit) px(wx, wy, 3, 3, (idx % 2 === 0) ? '#f6d365' : '#60a5fa');
           }
         }
@@ -204,6 +243,10 @@ window.VibeCode.DeskCanvas = (function () {
       px(0, 0, 320, 104, '#050814');
       px(78, 4, 156, 12, pal.sky);
       px(78, 12, 156, 4, pal.skyLow);
+      // Orbiting skyline neon pulse drone in Quantum room
+      const qDrone = 82 + Math.floor((time * 28) % 140);
+      px(qDrone, 8, 5, 2, '#e879f9');
+      px(qDrone + 2, 10, 2, 1, '#38bdf8');
       [10, 40, 292].forEach((rx, idx) => {
         px(rx, 8, 22, 62, '#11182c');
         px(rx + 2, 10, 18, 58, '#0b1020');
@@ -364,6 +407,22 @@ window.VibeCode.DeskCanvas = (function () {
       ctx.fillStyle = `rgba(232, 121, 249, ${aGlow})`;
       ctx.fillRect(Math.floor(ax - 3), Math.floor(ay - 3), 30, 42);
       px(ax + 6, ay - 5, 12, 2, 'rgba(244, 114, 182, 0.85)');
+    }
+
+    // Founder Devoted Soulmate: subtle warm rose-gold aura & tiny floating pixel heart
+    if (isDevoted()) {
+      const dGlow = 0.16 + Math.sin(time * 3) * 0.06;
+      ctx.fillStyle = `rgba(244, 114, 182, ${dGlow})`;
+      ctx.fillRect(Math.floor(ax - 4), Math.floor(ay - 4), 32, 44);
+      if (!readyUp && !isSev1) {
+        const hx = ax + 10;
+        const hy = ay - 11 + Math.sin(time * 3.5) * 1.5;
+        px(hx, hy, 2, 2, '#f472b6');
+        px(hx + 3, hy, 2, 2, '#f472b6');
+        px(hx, hy + 1, 5, 2, '#fb7185');
+        px(hx + 1, hy + 3, 3, 1, '#f472b6');
+        px(hx + 2, hy + 4, 1, 1, '#fde047');
+      }
     }
 
     // Tier 10 (Lv.300+): Cosmic Galaxy Aura + Twinkling Starfield + Prism Ring!
@@ -663,6 +722,8 @@ window.VibeCode.DeskCanvas = (function () {
           el.textContent = window.VibeCode.State.data.lang === 'en'
             ? `⚡ Click ${aName} to Ascend!`
             : `⚡ Bấm ${aName} để Chuyển Cấp!`;
+        } else if (isDevoted() && Math.random() < 0.5) {
+          el.textContent = window.VibeCode.AriaExtras.getDevotedBubbleQuote();
         } else {
           el.textContent = pickBotQuote();
         }
@@ -679,6 +740,8 @@ window.VibeCode.DeskCanvas = (function () {
       el.textContent = window.VibeCode.State.data.lang === 'en'
         ? `⚡ Click ${aName} to Ascend!`
         : `⚡ Bấm ${aName} để Chuyển Cấp!`;
+    } else if (isDevoted() && Math.random() < 0.5) {
+      el.textContent = window.VibeCode.AriaExtras.getDevotedBubbleQuote();
     } else {
       el.textContent = pickBotQuote();
     }

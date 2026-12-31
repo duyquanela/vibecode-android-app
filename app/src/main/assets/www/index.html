@@ -240,7 +240,20 @@
     </div>
     <div id="privateSubBar" class="private-subbar" hidden>
       <span id="ariaAffectionTag">💗 Thân thiết Lv.1 (10%)</span>
-      <button id="btnClearPrivate" class="mini-btn" data-i18n-title="clearPrivateTitle" title="Xóa lịch sử nói chuyện riêng">🗑️</button>
+      <div style="display:flex;gap:4px;align-items:center">
+        <button id="btnToggleIncognito" class="mini-btn" style="width:auto;padding:0 6px;font-size:9.5px" title="Không lưu dấu vết (tự xóa khi đóng)">💨</button>
+        <button id="btnPinSettings" class="mini-btn" title="Khóa Mã PIN Riêng Tư">🔐</button>
+        <button id="btnClearPrivate" class="mini-btn" data-i18n-title="clearPrivateTitle" title="Xóa lịch sử nói chuyện riêng">🗑️</button>
+      </div>
+    </div>
+    <div id="privateLockOverlay" class="private-lock-overlay" hidden>
+      <div class="lock-icon">🔐</div>
+      <div id="lockTitle" style="font-weight:800;font-size:13px">Két Sắt Riêng Tư Đang Khóa</div>
+      <div id="lockSub" style="font-size:10.5px;color:var(--text-dim);text-align:center">Nhập mã PIN (4–6 số) để mở khóa lịch sử mã hóa AES-256</div>
+      <input id="pinUnlockInput" class="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••"/>
+      <div id="pinErrorMsg" style="font-size:10.5px;color:var(--red);min-height:14px"></div>
+      <button id="btnUnlockPin" class="merge-btn" style="padding:8px 16px;font-size:12px">🔓 Mở Khóa</button>
+      <button id="btnForgotPin" class="btn-sec" style="font-size:10px;padding:4px 8px;margin-top:2px">Quên PIN? (Xóa sạch lịch sử &amp; gỡ khóa)</button>
     </div>
     <div id="ariaChatFeed" class="chat-feed"></div>
     <div id="ariaQuickChips" class="chat-chips"></div>
@@ -270,6 +283,7 @@
   <script defer src="js/core/i18n.js"></script>
   <script defer src="js/core/state.js"></script>
   <script defer src="js/core/storage.js"></script>
+  <script defer src="js/core/privateVault.js"></script>
   <script defer src="js/core/aiBridge.js"></script>
 
   <script defer src="js/data/codeSnippets.js"></script>

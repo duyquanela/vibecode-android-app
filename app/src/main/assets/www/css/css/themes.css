@@ -1,0 +1,89 @@
+/* 4 Selectable IDE Themes */
+:root,
+[data-theme="github-dark"] {
+  --bg: #0b0e14;
+  --bg-elev: #121721;
+  --bg-card: #161b26;
+  --bg-card-hover: #1c2333;
+  --border: #2a3347;
+  --text: #e6edf3;
+  --text-dim: #8b949e;
+  --accent: #58a6ff;
+  --accent-soft: rgba(88, 166, 255, 0.16);
+  --green: #3fb950;
+  --green-dark: #238636;
+  --yellow: #d29922;
+  --red: #f85149;
+  --purple: #a371f7;
+  --syn-kw: #ff7b72;
+  --syn-str: #a5d6ff;
+  --syn-fn: #d2a8ff;
+  --syn-cmt: #6e7681;
+  --syn-num: #79c0ff;
+}
+
+[data-theme="tokyo-night"] {
+  --bg: #141624;
+  --bg-elev: #1a1d30;
+  --bg-card: #21253d;
+  --bg-card-hover: #292e4d;
+  --border: #363d66;
+  --text: #c0caf5;
+  --text-dim: #7882b0;
+  --accent: #7aa2f7;
+  --accent-soft: rgba(122, 162, 247, 0.18);
+  --green: #9ece6a;
+  --green-dark: #4f7a2d;
+  --yellow: #e0af68;
+  --red: #f7768e;
+  --purple: #bb9af7;
+  --syn-kw: #bb9af7;
+  --syn-str: #9ece6a;
+  --syn-fn: #7aa2f7;
+  --syn-cmt: #565f89;
+  --syn-num: #ff9e64;
+}
+
+[data-theme="vibecode-coral"] {
+  --bg: #0c0c0d;
+  --bg-elev: #141416;
+  --bg-card: #1a1a1d;
+  --bg-card-hover: #232327;
+  --border: #302c2b;
+  --text: #f3ede9;
+  --text-dim: #9a8f8a;
+  --accent: #e06c5c;
+  --accent-soft: rgba(224, 108, 92, 0.18);
+  --green: #69c97b;
+  --green-dark: #2f7d41;
+  --yellow: #e5b567;
+  --red: #ff5c57;
+  --purple: #d3869b;
+  --syn-kw: #e06c5c;
+  --syn-str: #b8bb26;
+  --syn-fn: #fabd2f;
+  --syn-cmt: #665c54;
+  --syn-num: #d3869b;
+}
+
+[data-theme="matrix-green"] {
+  --bg: #040905;
+  --bg-elev: #08120a;
+  --bg-card: #0c1a0f;
+  --bg-card-hover: #122616;
+  --border: #1b4023;
+  --text: #c8ffd4;
+  --text-dim: #5e9b6b;
+  --accent: #00e676;
+  --accent-soft: rgba(0, 230, 118, 0.16);
+  --green: #00ff88;
+  --green-dark: #008a47;
+  --yellow: #c6ff00;
+  --red: #ff5252;
+  --purple: #64ffda;
+  --syn-kw: #00ff88;
+  --syn-str: #a7ffeb;
+  --syn-fn: #69f0ae;
+  --syn-cmt: #33693e;
+  --syn-num: #c6ff00;
+}

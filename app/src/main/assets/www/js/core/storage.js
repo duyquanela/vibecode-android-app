@@ -145,7 +145,21 @@ window.VibeCode.Storage = (function () {
         Math.floor(s.stocks.ariaFund || 0),
         s.stocks.ariaAutoTrade ? 1 : 0,
         s.stocks.ariaHoldings || {}
-      ] : [{}, 0, 0, 0, {}, { gov: 0, reit: 0, ai: 0 }, [], [], null, 0, 0, {}]
+      ] : [{}, 0, 0, 0, {}, { gov: 0, reit: 0, ai: 0 }, [], [], null, 0, 0, {}],
+      ax: [
+        a.personality || 'caring',
+        a.autoWardrobe === false ? 0 : 1,
+        a.goldenHearts || 0,
+        a.affSpent || 0,
+        Object.keys(a.roomItems || {}),
+        a.dailyWish || null,
+        Array.isArray(a.memories) ? a.memories.slice(0, 12) : [],
+        Array.isArray(a.reminders) ? a.reminders.filter(r => !r.fired).slice(0, 10) : [],
+        a.wellnessOn === false ? 0 : 1,
+        a.lastGoodnightDate || '',
+        Math.round((a.voiceRate || 1.02) * 100) / 100,
+        Math.round((a.voicePitch || 1.1) * 100) / 100
+      ]
     };
   }
 
@@ -238,7 +252,20 @@ window.VibeCode.Storage = (function () {
         autoAscend: !!(flags & 256),
         coffeeCd: 0,
         coffeeBuffTimer: 0,
-        coffeeBuffMult: 2
+        coffeeBuffMult: 2,
+        personality: (Array.isArray(p.ax) && p.ax[0]) || 'caring',
+        autoWardrobe: (Array.isArray(p.ax) && p.ax[1] !== undefined) ? !!p.ax[1] : true,
+        goldenHearts: (Array.isArray(p.ax) && Number(p.ax[2])) || 0,
+        affSpent: (Array.isArray(p.ax) && Number(p.ax[3])) || 0,
+        roomItems: (Array.isArray(p.ax) && arrToMap(p.ax[4])) || {},
+        dailyWish: (Array.isArray(p.ax) && p.ax[5]) || null,
+        memories: (Array.isArray(p.ax) && Array.isArray(p.ax[6])) ? p.ax[6] : [],
+        reminders: (Array.isArray(p.ax) && Array.isArray(p.ax[7])) ? p.ax[7] : [],
+        wellnessOn: (Array.isArray(p.ax) && p.ax[8] !== undefined) ? !!p.ax[8] : true,
+        wellnessSec: 0,
+        lastGoodnightDate: (Array.isArray(p.ax) && p.ax[9]) || '',
+        voiceRate: (Array.isArray(p.ax) && Number(p.ax[10])) || 1.02,
+        voicePitch: (Array.isArray(p.ax) && Number(p.ax[11])) || 1.1
       },
       bots: {
         aiLv: Number(bt[0]) || 0,

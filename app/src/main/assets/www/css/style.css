@@ -2373,3 +2373,50 @@ html, body {
   color: #fde047;
   border-color: rgba(250, 204, 21, 0.45);
 }
+
+/* ARIA 6 EXCLUSIVE FEATURES: MINI 32-BIT ROOM, MEMORY DIARY & VOICE SLIDERS */
+.aria-room-canvas {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #13172c;
+  display: block;
+}
+.memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 112px;
+  overflow-y: auto;
+}
+.memory-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+}
+.memory-row small {
+  color: var(--text-dim);
+  white-space: nowrap;
+  font-size: 9px;
+}
+.voice-slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  margin-bottom: 4px;
+}
+.voice-slider-row input[type="range"] {
+  flex: 1;
+  max-width: 165px;
+  accent-color: var(--accent);
+}

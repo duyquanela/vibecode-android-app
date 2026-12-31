@@ -137,6 +137,9 @@ window.VibeCode.Loop = (function () {
     if (window.VibeCode.StockUI) {
       window.VibeCode.StockUI.tick(dt);
     }
+    if (window.VibeCode.AriaExtras) {
+      window.VibeCode.AriaExtras.tick(dt);
+    }
 
     // 8. PR Checkpoints
     const cps = Pres.checkCheckpoints();

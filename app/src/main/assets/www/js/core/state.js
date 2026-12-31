@@ -64,7 +64,21 @@ window.VibeCode.State = (function () {
         autoAscend: false,
         coffeeCd: 0,
         coffeeBuffTimer: 0,
-        coffeeBuffMult: 2
+        coffeeBuffMult: 2,
+        // 6 Exclusive Aria Features
+        personality: 'caring',
+        autoWardrobe: true,
+        goldenHearts: 0,
+        affSpent: 0,
+        roomItems: {},
+        dailyWish: null,
+        memories: [],
+        reminders: [],
+        wellnessOn: true,
+        wellnessSec: 0,
+        lastGoodnightDate: '',
+        voiceRate: 1.02,
+        voicePitch: 1.1
       },
 
       // Learning & Certificates (kept across Merge PR)

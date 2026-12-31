@@ -124,6 +124,23 @@ window.VibeCode.DeskCanvas = (function () {
     }
   }
 
+  function triggerGoldenHearts() {
+    ariaCelebrate = 2.2;
+    ariaMood = 'love';
+    ariaMoodTimer = 5;
+    for (let i = 0; i < 14; i++) {
+      ariaHearts.push({
+        x: 236 + (Math.random() - 0.5) * 32,
+        y: 36 + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 28,
+        vy: -20 - Math.random() * 24,
+        life: 1.8 + Math.random() * 0.7,
+        color: i % 2 === 0 ? '#facc15' : '#fde047',
+        isStar: i % 3 === 0
+      });
+    }
+  }
+
   function px(x, y, w, h, color) {
     ctx.fillStyle = color;
     ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
@@ -327,7 +344,10 @@ window.VibeCode.DeskCanvas = (function () {
     const s = window.VibeCode.State.data;
     const a = s.assistant || {};
     const eq = a.equipped || {};
-    const outfit = Prog ? Prog.getOutfit() : { hair: '#38bdf8', dress: '#1e3a8a', accent: '#22d3ee' };
+    const Extras = window.VibeCode.AriaExtras;
+    const outfit = (Extras && Extras.getActiveWardrobe)
+      ? Extras.getActiveWardrobe()
+      : (Prog ? Prog.getOutfit() : { hair: '#38bdf8', dress: '#1e3a8a', accent: '#22d3ee', mode: 'day' });
     const aTier = Prog ? Prog.getAssistantTier().tier : 1;
     const readyUp = Prog ? Prog.canAscend() : false;
     const hasHalo = Prog ? Prog.hasCompanionHalo() : false;
@@ -421,6 +441,18 @@ window.VibeCode.DeskCanvas = (function () {
     // Back hair
     px(ax + 2, ay + 2, 20, 22, outfit.hair);
     px(ax + 4, ay, 16, 4, outfit.hair);
+
+    // Auto-Wardrobe 32-bit Headgear: Raincoat Hood / Focus Headband / Night Star Clip
+    if (outfit.mode === 'rain') {
+      px(ax + 2, ay - 2, 20, 5, '#facc15');
+      px(ax + 1, ay + 2, 3, 10, '#eab308');
+      px(ax + 20, ay + 2, 3, 10, '#eab308');
+    } else if (outfit.mode === 'focus') {
+      px(ax + 3, ay + 1, 18, 2, '#3fb950');
+      px(ax + 10, ay, 4, 2, '#bbf7d0');
+    } else if (outfit.mode === 'night') {
+      px(ax + 16, ay + 2, 3, 3, '#fde047');
+    }
 
     // Accessory 1: RGB Cat-Ear Headset
     if (eq.cat_ears) {
@@ -652,5 +684,5 @@ window.VibeCode.DeskCanvas = (function () {
     }
   }
 
-  return { init, triggerTap, triggerCelebrate, triggerAriaMood, refreshQuote, render };
+  return { init, triggerTap, triggerCelebrate, triggerGoldenHearts, triggerAriaMood, refreshQuote, render };
 })();

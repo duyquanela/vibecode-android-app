@@ -155,11 +155,14 @@ window.VibeCode.Economy = (function () {
     const progMult = window.VibeCode.Progression ? window.VibeCode.Progression.getLevelAndAscensionMult() : 1;
     const compMult = window.VibeCode.Progression ? window.VibeCode.Progression.getCompanionGlobalMult() : 1;
     const stockMult = window.VibeCode.StockUI ? window.VibeCode.StockUI.getPortfolioGlobalMult() : 1;
+    const roomB = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
+      ? window.VibeCode.AriaExtras.getRoomBonuses() : { global: 0, tap: 0, auto: 0, crit: 0, bug: 0, exp: 0 };
 
     return (1 + s.mergesCount * 0.35 + s.coins * 0.08)
       * progMult
       * compMult
       * stockMult
+      * (1 + (roomB.global || 0))
       * getCertificateMult()
       * getKnowledgeMult()
       * getProductMult()
@@ -184,7 +187,9 @@ window.VibeCode.Economy = (function () {
     const path = getActivePathObj();
     const pathCrit = path.activeBuff.type === 'crit' ? path.activeBuff.val : 0;
     const debtCrit = getTechDebtInfo().critBonus;
-    const chance = Math.min(0.85, 0.05 + deskLv * 0.02 + techLv('crit_compiler') * 0.03 + techLv('starter_kb') * 0.01 + pathCrit + debtCrit);
+    const roomCrit = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
+      ? (window.VibeCode.AriaExtras.getRoomBonuses().crit || 0) : 0;
+    const chance = Math.min(0.85, 0.05 + deskLv * 0.02 + techLv('crit_compiler') * 0.03 + techLv('starter_kb') * 0.01 + pathCrit + debtCrit + roomCrit);
     const mult = 3 + techLv('crit_compiler') * 0.5;
     return { chance, mult };
   }
@@ -211,7 +216,9 @@ window.VibeCode.Economy = (function () {
     const boostMult = s.boostTimers.tap_boost > 0 ? 3 : 1;
     const streakMult = 1 + Math.min(1.5, (s.streak - 1) * 0.05);
     const accTap = window.VibeCode.Progression ? window.VibeCode.Progression.getAccessoryTapMult() : 1;
-    return Math.max(1, flat * pct * techTap * codeBotTap * pathTap * accTap * (1 + minor.tap) * getPrestigeMult() * sprintMod * contractTap * boostMult * streakMult);
+    const roomTap = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
+      ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().tap || 0)) : 1;
+    return Math.max(1, flat * pct * techTap * codeBotTap * pathTap * accTap * roomTap * (1 + minor.tap) * getPrestigeMult() * sprintMod * contractTap * boostMult * streakMult);
   }
 
   function getVibeSpeedMult() {
@@ -246,7 +253,9 @@ window.VibeCode.Economy = (function () {
     const pomoAuto = (window.VibeCode.PomodoroUI && window.VibeCode.PomodoroUI.getAutoFocusMult)
       ? window.VibeCode.PomodoroUI.getAutoFocusMult() : 1;
     const boostMult = s.boostTimers.auto_boost > 0 ? 2 : 1;
-    return base * techAuto * pathAuto * mileAuto * (1 + minor.auto) * getPrestigeMult() * sprintMod * contractAuto * debtAuto * pomoAuto * boostMult;
+    const roomAuto = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
+      ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().auto || 0)) : 1;
+    return base * techAuto * pathAuto * mileAuto * roomAuto * (1 + minor.auto) * getPrestigeMult() * sprintMod * contractAuto * debtAuto * pomoAuto * boostMult;
   }
 
   function getCommitsPerSec() {
@@ -341,6 +350,7 @@ window.VibeCode.Economy = (function () {
     addLines(gained);
     if (isCrit && Math.random() < 0.35) s.commits += 1;
     updateBacklogProgress('taps', 1);
+    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('tap', 1);
     return { gained, isCrit };
   }
 
@@ -509,7 +519,9 @@ window.VibeCode.Economy = (function () {
     const breakMult = (window.VibeCode.PomodoroUI && window.VibeCode.PomodoroUI.getBreakBonusMult)
       ? window.VibeCode.PomodoroUI.getBreakBonusMult() : 1;
     const accBug = window.VibeCode.Progression ? window.VibeCode.Progression.getAccessoryBugMult() : 1;
-    const bounty = (1 + techLv('bug_bounty') * 0.75) * (getSprintContract().bugMult || 1) * breakMult * accBug;
+    const roomBug = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
+      ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().bug || 0)) : 1;
+    const bounty = (1 + techLv('bug_bounty') * 0.75) * (getSprintContract().bugMult || 1) * breakMult * accBug * roomBug;
     const rewardLines = Math.max(25, Math.floor(((getAutoRate() * 10) + (getTapPower() * 12)) * bounty));
     const rewardCommits = Math.ceil((2 + Math.floor(s.sprint / 2)) * bounty);
     s.stats.bugsFixed += 1;
@@ -517,6 +529,7 @@ window.VibeCode.Economy = (function () {
     reduceTechDebt(5);
     addLines(rewardLines);
     updateBacklogProgress('bugs', 1);
+    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('bug', 1);
     return { rewardLines, rewardCommits };
   }
 

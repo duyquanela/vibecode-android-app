@@ -172,17 +172,25 @@ window.VibeCode.AssistantUI = (function () {
   function speakText(text, force) {
     const s = S();
     if (!force && (!s.assistant || !s.assistant.voiceReply)) return;
-    if (!('speechSynthesis' in window)) return;
+    const clean = String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+    if (!clean) return;
+    const targetLang = isEn() ? 'en-US' : 'vi-VN';
+    const rate = (s.assistant && Number(s.assistant.voiceRate)) || 1.02;
+    const pitch = (s.assistant && Number(s.assistant.voicePitch)) || 1.1;
+
+    if (!('speechSynthesis' in window)) {
+      if (window.AndroidNative && window.AndroidNative.speak) {
+        try { window.AndroidNative.speak(clean, targetLang); } catch (e) {}
+      }
+      return;
+    }
     try {
       window.speechSynthesis.cancel();
-      const clean = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
-      if (!clean) return;
       const u = new SpeechSynthesisUtterance(clean);
-      const targetLang = isEn() ? 'en-US' : 'vi-VN';
       u.lang = targetLang;
       u.volume = 1.0;
-      u.rate = 1.02;
-      u.pitch = 1.1;
+      u.rate = rate;
+      u.pitch = pitch;
       const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
       if (voices && voices.length) {
         const prefix = isEn() ? 'en' : 'vi';
@@ -191,6 +199,14 @@ window.VibeCode.AssistantUI = (function () {
       }
       window.speechSynthesis.speak(u);
     } catch (e) {}
+  }
+
+  function announceFromSystem(text, forceVoice) {
+    const rt = Prog().getRealTimeInfo();
+    workHistory.push({ sender: 'aria', text, ts: rt.clock });
+    if (workHistory.length > 35) workHistory.shift();
+    if (chatMode === 'work') renderChatMessages();
+    speakText(text, !!forceVoice);
   }
 
   function pushChat(sender, text) {
@@ -387,7 +403,19 @@ window.VibeCode.AssistantUI = (function () {
     const msg = (raw || '').trim();
     if (!msg) return;
     pushChat('user', msg);
+    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('chat', 1);
     const low = msg.toLowerCase();
+
+    // Real-Time Chat Reminder Parser ("nhắc tôi 15:30 họp", "nhắc 5 phút nữa uống nước", "remind me 10 min coffee")
+    if (window.VibeCode.AriaExtras) {
+      const rem = window.VibeCode.AriaExtras.parseReminderFromChat(msg);
+      if (rem) {
+        pushChat('aria', isEn()
+          ? `⏰ Reminder set for ${rem.label}: "${rem.text}". I will alert & speak to you right on time!`
+          : `⏰ Đã đặt lịch nhắc lúc ${rem.label}: "${rem.text}". Đúng giờ ${aName()} sẽ báo chuông & đọc giọng nhắc Sếp ngay!`);
+        return;
+      }
+    }
 
     // Always capture local memory commands immediately so Aria remembers them even in AI mode!
     const nickMatch = msg.match(/(?:gọi\s+(?:mình|anh|em|tôi|tao|sếp)\s+là|call\s+me)\s+(.+)/i);
@@ -406,6 +434,9 @@ window.VibeCode.AssistantUI = (function () {
       const s = S();
       if (!s.isFounder) {
         s.isFounder = true;
+        if (window.VibeCode.AriaExtras) {
+          window.VibeCode.AriaExtras.addMemory('🌟', 'Kích hoạt Đặc Quyền Tiên Phong (+100% Toàn Cục vĩnh viễn)!', 'Activated Early Founder Halo (+100% Permanent Global)!');
+        }
         window.VibeCode.Storage.save();
         if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerAriaMood('love', 5);
         if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
@@ -425,12 +456,11 @@ window.VibeCode.AssistantUI = (function () {
     if (/(vỗ đầu|vo dau|pat|xoa đầu|xoa dau)/.test(low)) {
       const res = Prog().patAria();
       if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerAriaMood('blush', 4);
+      const pLine = window.VibeCode.AriaExtras ? window.VibeCode.AriaExtras.getPersonalityLine('pat', aName()) : '';
       if (res) {
-        pushChat('aria', isEn()
-          ? `Ehehe~ 😳💜 Thank you! (+${res.affGain} 💗 Affection)`
-          : `Hihi ngại quá đi~ 😳💜 Cảm ơn Sếp nha! (+${res.affGain} 💗 Thân thiết)`);
+        pushChat('aria', (pLine || (isEn() ? `Ehehe~ 😳💜 Thank you!` : `Hihi ngại quá đi~ 😳💜 Cảm ơn Sếp nha!`)) + ` (+${res.affGain} 💗)`);
       } else {
-        pushChat('aria', isEn() ? `Hehe~ 😳💜` : `Hihi Sếp vỗ đầu hoài làm em đỏ mặt đó~ 😳💜`);
+        pushChat('aria', pLine || (isEn() ? `Hehe~ 😳💜` : `Hihi Sếp vỗ đầu hoài làm em đỏ mặt đó~ 😳💜`));
       }
       return;
     }
@@ -1062,6 +1092,8 @@ window.VibeCode.AssistantUI = (function () {
         </div>
       </div>
 
+      ${window.VibeCode.AriaExtras ? window.VibeCode.AriaExtras.renderExtrasHtml() : ''}
+
       <button id="btnAiAccountFooter" class="ai-account-footer">
         <span>🔑 ${en ? 'Sign in / Connect Personal AI (Gemini / ChatGPT)' : 'Đăng nhập / Kết nối tài khoản AI (Gemini / ChatGPT)'}</span>
         <span class="ai-status-pill ${AI() && AI().isConnected() ? 'on' : ''}">
@@ -1071,6 +1103,8 @@ window.VibeCode.AssistantUI = (function () {
     `;
 
     Views().openModal(`👩‍💼 ${en ? 'Assistant' : 'Trợ Lý'} ${aName()}`, html);
+
+    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.bindExtrasEvents(openPanel);
 
     const aiFoot = document.getElementById('btnAiAccountFooter');
     if (aiFoot) aiFoot.addEventListener('click', openAiAccountModal);
@@ -1362,5 +1396,5 @@ window.VibeCode.AssistantUI = (function () {
     syncLanguageUi();
   }
 
-  return { init, openPanel, toggleChat, updateHeaderLabels, syncLanguageUi, handleUserMessage };
+  return { init, openPanel, toggleChat, updateHeaderLabels, syncLanguageUi, handleUserMessage, speakText, announceFromSystem };
 })();

@@ -208,6 +208,7 @@ window.VibeCode.Progression = (function () {
     if (a.patCd > 0) return null;
     a.patCd = 15;
     addAffection(5);
+    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('pat', 1);
     return { affGain: 5 };
   }
 
@@ -243,6 +244,7 @@ window.VibeCode.Progression = (function () {
       s.commits += commitsGain;
     }
     addAffection(affGain);
+    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('rps', 1);
     return { playerChoice, ariaChoice, outcome, commitsGain, linesGain, affGain };
   }
 
@@ -263,8 +265,10 @@ window.VibeCode.Progression = (function () {
     if (!s.level) s.level = 1;
     if (!s.exp) s.exp = 0;
     const cap = getLevelCap();
+    const roomExp = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
+      ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().exp || 0)) : 1;
 
-    s.exp += amount;
+    s.exp += amount * roomExp;
     // Auto level up until hitting the current 10-level Breakthrough cap!
     while (s.level < cap) {
       const req = xpForLevel(s.level);
@@ -309,6 +313,9 @@ window.VibeCode.Progression = (function () {
     s.commits += commitsGain;
     s.streak += 1;
 
+    if (window.VibeCode.AriaExtras) {
+      window.VibeCode.AriaExtras.addMemory('⚡', `Đột phá Chuyển Cấp lên Lv.${s.level} (Đột phá #${s.ascension})!`, `Ascended to Lv.${s.level} (Breakthrough #${s.ascension})!`);
+    }
     window.VibeCode.Storage.save();
     return {
       newAscension: s.ascension,
@@ -374,6 +381,7 @@ window.VibeCode.Progression = (function () {
     a.coffeeBuffTimer = dur;
     a.coffeeBuffMult = mult;
     if (s.hearts < 3) s.hearts = Math.min(3, s.hearts + 1);
+    if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('coffee', 1);
     return { mult, dur };
   }
 

@@ -49,6 +49,11 @@ window.VibeCode.Loop = (function () {
       s.vibeJackpotTimer = Math.max(0, s.vibeJackpotTimer - dt);
       const pomoFocus = window.VibeCode.PomodoroUI && window.VibeCode.PomodoroUI.isFocusActive();
       if (!pomoFocus) Eco.addTechDebt(0.12 * dt); // High-speed Vibe Coding builds Tech Debt (frozen in Focus!)
+    } else if ((s.techDebt || 0) > 0) {
+      // Passive Idle Tech Debt Recovery so hands-off players never get permanently stuck in Spaghetti Debt
+      const pomoFocus = window.VibeCode.PomodoroUI && window.VibeCode.PomodoroUI.isFocusActive();
+      const decay = (pomoFocus || (s.techDebt || 0) <= 25) ? 0.6 : 0.3;
+      Eco.reduceTechDebt(decay * dt);
     }
     if (s.quizBoostTimer > 0) s.quizBoostTimer = Math.max(0, s.quizBoostTimer - dt);
     if ((s.cleanCodeTimer || 0) > 0) s.cleanCodeTimer = Math.max(0, s.cleanCodeTimer - dt);
@@ -66,20 +71,41 @@ window.VibeCode.Loop = (function () {
       }
     }
 
+    const Bots = window.VibeCode.BotsUI;
+    if (Bots && Bots.tickBots) Bots.tickBots(dt);
+
     const trioOverclock = (window.VibeCode.Progression && window.VibeCode.Progression.hasTrioOverclock && window.VibeCode.Progression.hasTrioOverclock()) ? 2 : 1;
 
-    const codeLv = (s.bots && s.bots.codeLv) || 0;
+    // Code Bot passive auto-tap (paused while on Squad Mission! Applies Turbo / Crit Sniper / Backlog Crusher chips)
+    const codeLv = (Bots && Bots.getEffectiveCodeLv) ? Bots.getEffectiveCodeLv() : ((s.bots && s.bots.codeLv) || 0);
     if (codeLv > 0) {
+      const codeChip = (Bots && Bots.getActiveCodeChip) ? Bots.getActiveCodeChip() : 'turbo';
+      const turboMult = codeChip === 'turbo' ? 1.5 : 1.0;
       codeBotAcc += dt;
-      const step = 1 / (codeLv * 0.8 * trioOverclock);
+      const step = 1 / (codeLv * 0.8 * trioOverclock * turboMult);
       if (codeBotAcc >= step) {
         codeBotAcc -= step;
-        const res = Eco.performTap();
+        const extraCrit = (codeChip === 'sniper' && Math.random() < 0.15);
+        const res = Eco.performTap(1, extraCrit);
+        if (codeChip === 'sniper' && res.isCrit && Math.random() < 0.25) s.commits += 1;
+        if (codeChip === 'backlog') {
+          s._cbCrusher = (s._cbCrusher || 0) + 1;
+          if (s._cbCrusher >= 10) {
+            s._cbCrusher = 0;
+            if (Array.isArray(s.backlog)) {
+              s.backlog.forEach(t => {
+                if (t.progress < t.goal) t.progress = Math.min(t.goal, t.progress + Math.max(1, Math.ceil(t.goal * 0.08)));
+              });
+            }
+            Eco.addLines(Math.max(10, Eco.getTapPower() * 3));
+          }
+        }
         if (window.VibeCode.Editor) window.VibeCode.Editor.advanceCode(res.gained, res.isCrit, true);
       }
     }
 
-    const aiLv = (s.bots && s.bots.aiLv) || 0;
+    // AI Hover-Bot 8s harvest (paused while on Squad Mission!)
+    const aiLv = (Bots && Bots.getEffectiveAiLv) ? Bots.getEffectiveAiLv() : ((s.bots && s.bots.aiLv) || 0);
     if (aiLv > 0) {
       aiBotAcc += dt;
       const harvestInterval = 8 / trioOverclock;
@@ -157,18 +183,19 @@ window.VibeCode.Loop = (function () {
       }
     }
 
-    // 9. Auto-save every 5s
+    // 9. Auto-save every 8s (reduces mobile main-thread JSON.stringify jank)
     saveAcc += dt;
-    if (saveAcc >= 5) {
+    if (saveAcc >= 8) {
       saveAcc = 0;
       window.VibeCode.Storage.save();
     }
 
-    // 10. 60fps Pixel Desk Canvas + 10Hz DOM live refresh
+    // 10. Pixel Desk Canvas + responsive DOM live refresh (5Hz mobile / 10Hz desktop)
     if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.render(dt);
 
     uiAcc += dt;
-    if (uiAcc >= 0.1) {
+    const uiStep = window.innerWidth < 960 ? 0.2 : 0.1;
+    if (uiAcc >= uiStep) {
       uiAcc = 0;
       onTickCallbacks.forEach(fn => fn());
     }
@@ -181,7 +208,11 @@ window.VibeCode.Loop = (function () {
     running = true;
     lastTs = 0;
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) lastTs = 0;
+      if (document.hidden) {
+        if (window.VibeCode.Storage) window.VibeCode.Storage.save();
+      } else {
+        lastTs = 0;
+      }
     });
     requestAnimationFrame(tick);
   }

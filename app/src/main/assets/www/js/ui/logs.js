@@ -3,6 +3,7 @@ window.VibeCode = window.VibeCode || {};
 
 window.VibeCode.Logs = (function () {
   let feedEl = null;
+  let ariaRescueCdUntil = 0;
   const MAX_LINES = 18;
 
   function timestamp() {
@@ -13,6 +14,37 @@ window.VibeCode.Logs = (function () {
     return `[${h}:${m}:${s}]`;
   }
 
+  function resolveBugRow(row, opts) {
+    if (!row || row.dataset.bugFixed === '1') return false;
+    row.dataset.bugFixed = '1';
+    const silent = !!(opts && opts.silent);
+    const tag = (opts && opts.tag) || '';
+    const hadDebt = (window.VibeCode.State.data.techDebt || 0) > 0;
+    const res = window.VibeCode.Economy.catchBug();
+    const BN = window.VibeCode.BigNum;
+    row.classList.remove('bug-active');
+    row.classList.add('bug-fixed');
+    row.querySelector('.log-lvl').textContent = silent ? 'AUTO' : 'FIXED';
+    row.querySelector('.log-lvl').className = 'log-lvl lvl-TRACE';
+    row.querySelector('.log-msg').textContent =
+      `✓ ${silent ? 'Auto-fixed' : 'Hotfixed'}! +${BN.format(res.rewardLines)} Lines, +${res.rewardCommits}₡${hadDebt ? ', -5% Debt' : ''}${tag ? ` ${tag}` : ''}`;
+    if (!silent) {
+      if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
+      if (window.VibeCode.Views) {
+        window.VibeCode.Views.showToast(`🐛 ${window.VibeCode.I18n.t('bugCaught')} +${BN.format(res.rewardLines)}`);
+        window.VibeCode.Views.renderBacklog();
+      }
+    }
+    return true;
+  }
+
+  function autoFixOldestBug() {
+    if (!feedEl) return false;
+    const activeBug = feedEl.querySelector('.bug-active');
+    if (!activeBug) return false;
+    return resolveBugRow(activeBug, { silent: true, tag: '(🤖 Aria)' });
+  }
+
   function appendLine(lvl, msg, isBug) {
     if (!feedEl) return;
     const row = document.createElement('div');
@@ -21,25 +53,30 @@ window.VibeCode.Logs = (function () {
     row.querySelector('.log-msg').textContent = msg;
 
     if (isBug) {
-      let fixed = false;
       row.addEventListener('click', () => {
-        if (fixed) return;
-        fixed = true;
-        const hadDebt = (window.VibeCode.State.data.techDebt || 0) > 0;
-        const res = window.VibeCode.Economy.catchBug();
-        const BN = window.VibeCode.BigNum;
-        row.classList.remove('bug-active');
-        row.classList.add('bug-fixed');
-        row.querySelector('.log-lvl').textContent = 'FIXED';
-        row.querySelector('.log-lvl').className = 'log-lvl lvl-TRACE';
-        row.querySelector('.log-msg').textContent =
-          `✓ Hotfixed! +${BN.format(res.rewardLines)} Lines, +${res.rewardCommits}₡${hadDebt ? ', -5% Debt' : ''}`;
-        if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
-        if (window.VibeCode.Views) {
-          window.VibeCode.Views.showToast(`🐛 ${window.VibeCode.I18n.t('bugCaught')} +${BN.format(res.rewardLines)}`);
-          window.VibeCode.Views.renderBacklog();
-        }
+        resolveBugRow(row, { silent: false });
       });
+
+      // Founding Player Living Aria: auto-rescue missed red bugs after 6s (40s CD)
+      setTimeout(() => {
+        if (row.dataset.bugFixed === '1' || !row.isConnected) return;
+        const now = Date.now();
+        if (now < ariaRescueCdUntil) return;
+        const extras = window.VibeCode.AriaExtras;
+        if (!extras || !extras.isDevotedMode || !extras.isDevotedMode()) return;
+        ariaRescueCdUntil = now + 40000;
+        const aName = (window.VibeCode.State.data.assistant && window.VibeCode.State.data.assistant.name) || 'Aria';
+        resolveBugRow(row, { silent: true, tag: `(💖 ${aName})` });
+        if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerAriaMood('love', 2.4);
+        const bubble = document.getElementById('botBubble');
+        if (bubble) {
+          const en = window.VibeCode.State.data.lang === 'en';
+          const u = extras.getDevotedCallName();
+          bubble.textContent = en
+            ? `Caught that red bug before it bit you, ${u} 💖`
+            : `Thấy bug đỏ lọt qua là em chụp vá ngay cho ${u} rồi nè 💖`;
+        }
+      }, 6000);
     }
 
     feedEl.appendChild(row);
@@ -82,5 +119,5 @@ window.VibeCode.Logs = (function () {
     }
   }
 
-  return { init, appendLine, emitRandom };
+  return { init, appendLine, emitRandom, autoFixOldestBug };
 })();

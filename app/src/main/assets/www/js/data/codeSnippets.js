@@ -289,17 +289,279 @@ window.VibeCode.Snippets = {
     ]
   },
   custom: {
-    name: 'My Custom File', badge: '📝', color: '#3fb950', file: 'custom/my_code.txt',
+    name: 'Custom JS', badge: '📝', color: '#3fb950', file: 'custom/sandbox.js',
     lines: [
-      '// Paste your own code or study notes using the ✏️ button!',
-      'function myGoal() {',
-      '  const focus = "100%";',
-      '  return `Shipping real code with ${focus} focus!`;',
-      '}'
+      '// Paste real JS via ✏️ and press ▶ Run to execute!',
+      'const devs = [12, 24, 42];',
+      'const total = devs.reduce((a, b) => a + b, 0);',
+      'console.log("Sprint LOC:", total * 100);',
+      'console.log("Status: READY TO SHIP!");'
     ],
     runOutput: [
-      '$ run custom/my_code.txt',
-      '✓ Custom code executed cleanly! Keep practicing!'
+      '$ node custom/sandbox.js',
+      '✓ Custom code executed cleanly!'
     ]
   }
+};
+
+// Multi-file packs per language (rotates on ▶ Run or ↻ Next File)
+window.VibeCode.ExtraFiles = {
+  javascript: [
+    {
+      file: 'api/rateLimiter.js',
+      lines: [
+        '// Sliding-Window Edge Rate Limiter',
+        'const hits = new Map();',
+        'export function allowRequest(ip, limit = 100) {',
+        '  const count = (hits.get(ip) || 0) + 1;',
+        '  hits.set(ip, count);',
+        '  return count <= limit;',
+        '}'
+      ],
+      runOutput: ['$ node api/rateLimiter.js', '✓ 100/100 requests allowed • DDoS blocked at 0.2ms']
+    },
+    {
+      file: 'workers/edgeCache.js',
+      lines: [
+        '// Zero-Cold-Start Cloudflare Worker Cache',
+        'export default {',
+        '  async fetch(req, env) {',
+        '    const hit = await caches.default.match(req);',
+        '    if (hit) return hit;',
+        '    return new Response("Edge 200 OK", { headers: { "Cache-Control": "max-age=60" } });',
+        '  }',
+        '};'
+      ],
+      runOutput: ['$ wrangler dev workers/edgeCache.js', '✓ Cache HIT ratio: 99.7% across 300+ PoPs']
+    }
+  ],
+  python: [
+    {
+      file: 'rag/vector_search.py',
+      lines: [
+        '# Cosine Similarity Vector Retrieval',
+        'import math',
+        'def cosine_sim(a, b):',
+        '    dot = sum(x * y for x, y in zip(a, b))',
+        '    norm = math.sqrt(sum(x*x for x in a)) * math.sqrt(sum(y*y for y in b))',
+        '    return round(dot / max(norm, 1e-9), 4)'
+      ],
+      runOutput: ['$ python rag/vector_search.py', '→ Top-1 match score: 0.9842 (3.1ms)']
+    },
+    {
+      file: 'agents/auto_fixer.py',
+      lines: [
+        '# Autonomous PR Patch Agent',
+        'async def resolve_ticket(issue: dict) -> str:',
+        '    diff = await llm.plan_patch(issue["trace"])',
+        '    if verify_tests(diff):',
+        '        return f"Merged fix for #{issue[\'id\']}"',
+        '    return "Escalated to Tech Lead"'
+      ],
+      runOutput: ['$ python agents/auto_fixer.py', '✓ Merged fix for #404 • 0 regressions!']
+    }
+  ],
+  typescript: [
+    {
+      file: 'core/eventBus.ts',
+      lines: [
+        '// Strongly-Typed Pub/Sub Event Bus',
+        'type Handler<T> = (payload: T) => void;',
+        'export class EventBus<M extends Record<string, unknown>> {',
+        '  private map = new Map<keyof M, Set<Handler<any>>>();',
+        '  emit<K extends keyof M>(event: K, data: M[K]): void {',
+        '    this.map.get(event)?.forEach(fn => fn(data));',
+        '  }',
+        '}'
+      ],
+      runOutput: ['$ tsc --strict core/eventBus.ts', '✓ Strict generics verified • 0 errors!']
+    }
+  ],
+  react: [
+    {
+      file: 'hooks/useDebounce.jsx',
+      lines: [
+        '// Smooth Debounced Search Hook',
+        'import { useState, useEffect } from "react";',
+        'export function useDebounce(value, ms = 250) {',
+        '  const [debounced, setDebounced] = useState(value);',
+        '  useEffect(() => {',
+        '    const id = setTimeout(() => setDebounced(value), ms);',
+        '    return () => clearTimeout(id);',
+        '  }, [value, ms]);',
+        '  return debounced;',
+        '}'
+      ],
+      runOutput: ['$ vitest hooks/useDebounce.jsx', '✓ 5/5 hook lifecycle tests passed!']
+    }
+  ],
+  sql: [
+    {
+      file: 'db/cohort_retention.sql',
+      lines: [
+        '-- 7-Day Active Player Cohort Query',
+        'WITH active_devs AS (',
+        '  SELECT user_id, MIN(play_date) AS first_day',
+        '  FROM telemetry_events GROUP BY user_id',
+        ')',
+        'SELECT first_day, COUNT(*) AS cohort_size',
+        'FROM active_devs ORDER BY first_day DESC LIMIT 7;'
+      ],
+      runOutput: ['✓ Query plan: Index Only Scan (0.9ms) • D7 Retention: 68.4%']
+    }
+  ],
+  nodejs: [
+    {
+      file: 'server/stream_zip.js',
+      lines: [
+        '// Zero-Copy Gzip Pipeline Stream',
+        'const { pipeline } = require("node:stream/promises");',
+        'const zlib = require("node:zlib");',
+        'async function compressLog(src, dst) {',
+        '  await pipeline(src, zlib.createGzip(), dst);',
+        '  console.log("Compressed 1.2GB -> 94MB cleanly!");',
+        '}'
+      ],
+      runOutput: ['$ node server/stream_zip.js', '→ Compressed 1.2GB -> 94MB (RSS: 28MB)']
+    }
+  ],
+  express: [
+    {
+      file: 'api/healthCheck.js',
+      lines: [
+        '// Production Readiness & Liveness Probe',
+        'app.get("/healthz", async (req, res) => {',
+        '  const dbOk = await pool.ping();',
+        '  res.status(dbOk ? 200 : 503).json({',
+        '    ok: dbOk, uptime: process.uptime()',
+        '  });',
+        '});'
+      ],
+      runOutput: ['$ curl :8080/healthz', 'HTTP/1.1 200 OK → {"ok":true,"uptime":86400}']
+    }
+  ],
+  html: [
+    {
+      file: 'public/pwa_card.html',
+      lines: [
+        '<!-- Accessible Semantic KPI Card -->',
+        '<article class="kpi-card" aria-live="polite">',
+        '  <h2>Active Production Users</h2>',
+        '  <output id="dauCount">1,284,000</output>',
+        '  <p class="sla-ok">99.99% Uptime SLA</p>',
+        '</article>'
+      ],
+      runOutput: ['✓ Lighthouse Accessibility: 100/100 • Zero ARIA warnings']
+    }
+  ],
+  css: [
+    {
+      file: 'styles/glass_hud.css',
+      lines: [
+        '/* Mobile-First Zero-Zoom Game HUD */',
+        '.hud-chip {',
+        '  display: inline-flex; align-items: center;',
+        '  font-variant-numeric: tabular-nums;',
+        '  touch-action: manipulation;',
+        '  border: 1px solid rgba(88, 166, 255, 0.4);',
+        '}'
+      ],
+      runOutput: ['✓ Stylelint: 0 warnings • Mobile CLS: 0.000']
+    }
+  ],
+  swift: [
+    {
+      file: 'ios/HapticEngine.swift',
+      lines: [
+        '// Crisp Mechanical Keycap Haptics',
+        'import UIKit',
+        'final class HapticEngine {',
+        '    private let gen = UIImpactFeedbackGenerator(style: .light)',
+        '    func tap() { gen.impactOccurred(intensity: 0.85) }',
+        '}'
+      ],
+      runOutput: ['$ swift test HapticEngineTests', '✓ Taptic feedback latency: < 4ms']
+    }
+  ],
+  cpp: [
+    {
+      file: 'engine/ring_buffer.cpp',
+      lines: [
+        '// Lock-Free Telemetry Ring Buffer',
+        'template <typename T, size_t N>',
+        'struct RingBuffer {',
+        '    T data[N]; size_t head = 0;',
+        '    void push(const T& v) { data[head++ % N] = v; }',
+        '};'
+      ],
+      runOutput: ['$ g++ -O3 -std=c++20 ring_buffer.cpp', '✓ 0 allocations • 420M ops/sec']
+    }
+  ],
+  csharp: [
+    {
+      file: 'game/SaveVault.cs',
+      lines: [
+        '// Async Atomic Save Writer',
+        'public static async Task SaveAsync(string json) {',
+        '    var tmp = "save.tmp";',
+        '    await File.WriteAllTextAsync(tmp, json);',
+        '    File.Move(tmp, "save.json", overwrite: true);',
+        '}'
+      ],
+      runOutput: ['$ dotnet test SaveVaultTests', '✓ Atomic write verified • 0 corrupt saves!']
+    }
+  ],
+  java: [
+    {
+      file: 'enterprise/RateGuard.java',
+      lines: [
+        '// Thread-Safe Virtual Thread Executor',
+        'try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {',
+        '    exec.submit(() -> deployMicroservice("billing-v4"));',
+        '    System.out.println("10,000 virtual threads ready!");',
+        '}'
+      ],
+      runOutput: ['$ java --enable-preview RateGuard.java', '→ 10,000 virtual threads ready! (Heap: 18MB)']
+    }
+  ],
+  gamedev: [
+    {
+      file: 'game/juice_shake.js',
+      lines: [
+        '// Micro Camera Shake + Crit Spark',
+        'export function screenShake(cam, intensity = 6) {',
+        '  cam.ox = (Math.random() - 0.5) * intensity;',
+        '  cam.oy = (Math.random() - 0.5) * intensity;',
+        '  return cam;',
+        '}'
+      ],
+      runOutput: ['✓ Game Feel Juice: +100% Crit satisfaction @ 60fps']
+    }
+  ],
+  learnai: [
+    {
+      file: 'ml/kv_cache.py',
+      lines: [
+        '# Transformer KV-Cache Token Decoding',
+        'def append_kv(cache, k_new, v_new):',
+        '    k = concat([cache["k"], k_new], axis=-2)',
+        '    v = concat([cache["v"], v_new], axis=-2)',
+        '    return {"k": k, "v": v}'
+      ],
+      runOutput: ['$ python ml/kv_cache.py', '✓ Decode speedup: 4.2x • 185 tok/s']
+    }
+  ],
+  vibecoding: [
+    {
+      file: 'vibe/autopilot.vibe',
+      lines: [
+        '// Aria Autonomous Engineering Loop',
+        'INTENT: "Refactor legacy spaghetti & keep SLA 99.99%"',
+        'AGENTS: [HoverBot, Aria, CodeBot] -> SYNCED',
+        'VERIFY: check-code.ps1 => ALL CHECKS PASSED',
+        'DEPLOY: Cloudflare Pages -> LIVE in 14s!'
+      ],
+      runOutput: ['$ vibe ship --auto', '✨ Deployed globally • Zero downtime!']
+    }
+  ]
 };

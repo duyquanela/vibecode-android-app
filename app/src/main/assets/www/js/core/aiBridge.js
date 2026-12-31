@@ -66,11 +66,18 @@ window.VibeCode.AIBridge = (function () {
       : 'Trả lời tự nhiên, sắc sảo bằng Tiếng Việt.';
 
     const isDevoted = !!(s.isFounder && a.personality === 'devoted');
+    const isPartner = !isDevoted && a.personality === 'partner' && (s.ascension || 0) >= 5;
+    const asc = s.ascension || 0;
+    const rapportTone = asc >= 4
+      ? 'Treat them as an esteemed Co-Founder and strategic equal.'
+      : (asc >= 2 ? 'Speak as a sharp, trusted peer engineer on the same squad.' : 'Be a patient, encouraging senior mentor guiding them through early growth.');
     const roleText = isDevoted
       ? `You are ${aName}, deeply devoted to and completely trusting of your Founding Player ("${userCall}") inside VibeCode Empire. Speak with profound warmth, unwavering loyalty, affection, and heartfelt encouragement while still giving sharp engineering/game support. Remember their likes: ${likes}.`
-      : (mode === 'private'
-        ? `You are ${aName}, a warm, witty, caring personal assistant inside VibeCode Empire's Founder Private chat. Focus on friendly conversation, emotional support, life/food/weather banter, and coding curiosities. Address the user as "${userCall}". Remember their likes: ${likes}.`
-        : `You are ${aName}, an AI Engineering Manager and Tech Advisor inside the coding tycoon game VibeCode Empire. Address the user as "${userCall}". Give concise, practical game strategy, software architecture tips, or dev-humor replies.`);
+      : (isPartner
+        ? `You are ${aName}, the long-time Trusted Co-Founder of "${userCall}" inside VibeCode Empire (Ascension ${asc}). Speak with calm professional warmth, deep mutual engineering trust, and concise strategic clarity.`
+        : (mode === 'private'
+          ? `You are ${aName}, a warm, witty, caring personal assistant inside VibeCode Empire's Founder Private chat. Focus on friendly conversation, emotional support, life/food/weather banter, and coding curiosities. Address the user as "${userCall}". Remember their likes: ${likes}.`
+          : `You are ${aName}, an AI Engineering Manager and Tech Advisor inside the coding tycoon game VibeCode Empire. Address the user as "${userCall}". ${rapportTone} Give concise, practical game strategy, software architecture tips, or dev-humor replies.`));
 
     return [
       roleText,

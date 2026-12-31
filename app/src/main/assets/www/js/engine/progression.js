@@ -16,49 +16,49 @@ window.VibeCode.Progression = (function () {
       perkEn: 'Unlocks 📦 Auto-Ship Backlog'
     },
     {
-      tier: 3, reqLevel: 30, icon: '🛡️',
+      tier: 3, reqLevel: 20, icon: '🛡️',
       titleVi: 'Quản Lý Vận Hành', titleEn: 'Ops Manager',
       perkVi: 'Mở khóa 🐛 Auto-Fix Bug trên System Logs',
       perkEn: 'Unlocks 🐛 Auto-Fix Bugs on System Logs'
     },
     {
-      tier: 4, reqLevel: 50, icon: '⚡',
+      tier: 4, reqLevel: 30, icon: '⚡',
       titleVi: 'Giám Đốc Kỹ Thuật', titleEn: 'Engineering Director',
-      perkVi: 'Mở khóa 🛒 Auto-Upgrade Shop thông minh',
-      perkEn: 'Unlocks 🛒 Smart Auto-Upgrade Shop'
+      perkVi: 'Mở khóa 🛒 Auto-Upgrade Shop thông minh (rảnh tay toàn tập)',
+      perkEn: 'Unlocks 🛒 Smart Auto-Upgrade Shop (hands-off idle)'
     },
     {
-      tier: 5, reqLevel: 80, icon: '🧠',
+      tier: 5, reqLevel: 50, icon: '🧠',
       titleVi: 'Phó Chủ Tịch AI', titleEn: 'VP of AI',
       perkVi: 'Mở khóa ♾️ Auto-VibeSystems + Cà Phê nâng cấp x3 (120s)',
       perkEn: 'Unlocks ♾️ Auto-VibeSystems + Coffee x3 (120s)'
     },
     {
-      tier: 6, reqLevel: 120, icon: '👑',
+      tier: 6, reqLevel: 70, icon: '💎',
+      titleVi: 'Kiến Trúc Sư Singularity', titleEn: 'Singularity Ops',
+      perkVi: 'Mở khóa ☕ Auto-Coffee + 🧹 Auto-Refactor Tech Debt tự động',
+      perkEn: 'Unlocks ☕ Auto-Coffee + 🧹 Auto-Refactor Tech Debt'
+    },
+    {
+      tier: 7, reqLevel: 90, icon: '👑',
       titleVi: 'Đồng Sáng Lập (Co-Founder)', titleEn: 'Co-Founder',
-      perkVi: 'Mở khóa ✨ Auto-Vibe Prompt thật (giảm 50% ảo giác) + Khiên Streak',
-      perkEn: 'Unlocks ✨ Auto-Vibe Prompt (-50% hallucination) + Streak Shield'
+      perkVi: 'Mở khóa ✨ Auto-Vibe Prompt (giảm 50% ảo giác) + Cánh năng lượng 32-Bit',
+      perkEn: 'Unlocks ✨ Auto-Vibe Prompt (-50% hallucination) + 32-Bit Energy Wings'
     },
     {
-      tier: 7, reqLevel: 160, icon: '🌌',
-      titleVi: 'Nữ Thần Lượng Tử', titleEn: 'Quantum Executive',
-      perkVi: 'Cánh năng lượng 32-Bit • +15% toàn cục mỗi lần chuyển cấp ∞',
-      perkEn: '32-Bit Energy Wings • +15% global per infinite ascension ∞'
-    },
-    {
-      tier: 8, reqLevel: 200, icon: '💎',
-      titleVi: 'Kiến Trúc Sư Singularity', titleEn: 'Singularity Architect',
-      perkVi: 'Mở khóa ☕ Auto-Coffee + 🧹 Auto-Refactor Tech Debt • Vệ tinh dữ liệu 32-Bit',
-      perkEn: 'Unlocks ☕ Auto-Coffee + 🧹 Auto-Refactor Tech Debt • Orbiting Data Satellites'
-    },
-    {
-      tier: 9, reqLevel: 250, icon: '🔮',
+      tier: 8, reqLevel: 110, icon: '🔮',
       titleVi: 'Nữ Hoàng Đa Vũ Trụ', titleEn: 'Multiverse Empress',
-      perkVi: 'Mở khóa 🚨 Auto-SEV-1 (tự ứng cứu sập server & thu Rương) • Cánh 4 tầng + Vương miện Hologram',
-      perkEn: 'Unlocks 🚨 Auto-SEV-1 (auto-resolves outages & Hero Chest) • 4-Layer Wings + Holo Crown'
+      perkVi: 'Mở khóa 🚨 Auto-SEV-1 (tự xử lý sự cố & thu Rương) + Vệ tinh dữ liệu 32-Bit',
+      perkEn: 'Unlocks 🚨 Auto-SEV-1 (auto-resolves incidents) + Orbiting Data Satellites'
     },
     {
-      tier: 10, reqLevel: 300, icon: '🌠',
+      tier: 9, reqLevel: 130, icon: '🌌',
+      titleVi: 'Nữ Thần Lượng Tử', titleEn: 'Quantum Executive',
+      perkVi: 'Cánh 4 tầng + Vương miện Hologram • +15% toàn cục mỗi lần chuyển cấp ∞',
+      perkEn: '4-Layer Wings + Holo Crown • +15% global per infinite ascension ∞'
+    },
+    {
+      tier: 10, reqLevel: 150, icon: '🌠',
       titleVi: 'Thực Thể Toàn Năng (Omni-AI)', titleEn: 'Cosmic Omni-AI',
       perkVi: 'Mở khóa 🚀 Auto-Ascend (tự Chuyển Cấp) + ⚡ Overclock Bộ Ba Robot x2 tốc độ • Hào quang Ngân Hà',
       perkEn: 'Unlocks 🚀 Auto-Ascend (auto-breakthrough) + ⚡ x2 Trio Bot Overclock • Galaxy Aura'
@@ -155,20 +155,42 @@ window.VibeCode.Progression = (function () {
 
   function getAccessoryTapMult() { return 1; }
   function getAccessoryBugMult() { return 1; }
-  function getAffectionQuizMult() { return 1; }
+  function getAffectionQuizMult() {
+    return (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getActiveAiChip && window.VibeCode.BotsUI.getActiveAiChip() === 'tutor') ? 1.30 : 1;
+  }
+
+  function isResonanceActive() {
+    const s = S();
+    return !!(s && s.assistant && (s.assistant.resonanceTimer || 0) > 0);
+  }
 
   // Friendly morale interaction: Pat Aria (15s CD -> -5% Tech Debt & happy desk animation)
+  // For Devoted Soulmate (Founding Player): patting during Coffee, Flow Combo, or active Boost triggers 💖 Resonance Mode (30s 100% Crit)!
   function patAria() {
-    const a = S().assistant;
+    const s = S();
+    const a = s.assistant;
     if (!a || a.patCd > 0) return null;
     a.patCd = 15;
     if (window.VibeCode.Economy) window.VibeCode.Economy.reduceTechDebt(5);
-    return { debtReduced: 5 };
+
+    let resonance = false;
+    const devoted = !!(window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode());
+    if (devoted) {
+      const flowHot = !!(window.VibeCode.Editor && window.VibeCode.Editor.getFlowMult && window.VibeCode.Editor.getFlowMult() > 1);
+      const hasBuff = (a.coffeeBuffTimer || 0) > 0
+        || ((s.boostTimers && (s.boostTimers.tap_boost > 0 || s.boostTimers.auto_boost > 0)))
+        || flowHot;
+      if (hasBuff) {
+        a.resonanceTimer = 30;
+        resonance = true;
+      }
+    }
+    return { debtReduced: 5, resonance };
   }
 
-  // Smooth infinite EXP needed for a given level (tuned so Lv.10 lands mid-late Sprint 1, Lv.20 in Sprint 2)
+  // Smooth long-term infinite EXP curve (1.24^lv avoids impossible walls at Lv.50-150!)
   function xpForLevel(level) {
-    return Math.floor(120 * Math.pow(1.42, Math.max(0, level - 1)));
+    return Math.floor(150 * Math.pow(1.24, Math.max(0, level - 1)));
   }
 
   // Max level before an Ascension Breakthrough is required (10, 20, 30, 40... ∞)
@@ -177,17 +199,36 @@ window.VibeCode.Progression = (function () {
     return (asc + 1) * 10;
   }
 
+  function notifyUnlockedTiers(prevLv, newLv) {
+    if (newLv <= prevLv) return;
+    const s = S();
+    const en = s.lang === 'en';
+    const aName = (s.assistant && s.assistant.name) || 'Aria';
+    ASSISTANT_TIERS.forEach(t => {
+      if (t.reqLevel > prevLv && t.reqLevel <= newLv) {
+        const msg = en
+          ? `🔓 ${aName} unlocked Tier ${t.tier}: ${t.icon} ${t.titleEn}!`
+          : `🔓 ${aName} vừa mở Bậc ${t.tier}: ${t.icon} ${t.titleVi}!`;
+        if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
+        if (window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', msg, false);
+        if (window.VibeCode.Views) window.VibeCode.Views.showToast(msg, true);
+      }
+    });
+  }
+
   function addExp(amount) {
     if (!amount || amount <= 0) return;
     const s = S();
     if (!s.level) s.level = 1;
     if (!s.exp) s.exp = 0;
+    const prevLv = s.level;
     const cap = getLevelCap();
     const roomExp = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().exp || 0)) : 1;
     const perkExp = s.ascensionPerk === 'bug_hunter' ? 1.35 : 1.0;
+    const tutorExp = (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getActiveAiChip && window.VibeCode.BotsUI.getActiveAiChip() === 'tutor') ? 1.25 : 1;
 
-    s.exp += amount * roomExp * perkExp;
+    s.exp += amount * roomExp * perkExp * tutorExp;
     // Auto level up until hitting the current 10-level Breakthrough cap!
     while (s.level < cap) {
       const req = xpForLevel(s.level);
@@ -198,6 +239,7 @@ window.VibeCode.Progression = (function () {
         break;
       }
     }
+    if (s.level > prevLv) notifyUnlockedTiers(prevLv, s.level);
     // Cap overflow EXP neatly at 100% of breakthrough bar
     if (s.level >= cap) {
       const req = xpForLevel(s.level);
@@ -222,9 +264,11 @@ window.VibeCode.Progression = (function () {
   function executeAscension(autoPicked) {
     if (!canAscend()) return null;
     const s = S();
+    const prevLv = s.level || 1;
     s.ascension = (s.ascension || 0) + 1;
     s.level += 1;
     s.exp = 0;
+    notifyUnlockedTiers(prevLv, s.level);
 
     const coinsGain = 2 + Math.floor(s.ascension * 1.5);
     const commitsGain = 10 + s.ascension * 5;
@@ -232,13 +276,7 @@ window.VibeCode.Progression = (function () {
     s.commits += commitsGain;
     s.streak += 1;
 
-    // Reset held Lines & entire Upgrade Shop (Tap, Auto & VibeSystems) on Ascension
-    s.lines = 0;
-    s.tapLevels = {};
-    s.autoLevels = {};
-    s.vibeBought = {};
-    s.vibeCount = {};
-
+    // Career Promotion Milestone (NO Lines/Shop wipe! Only Merge PR resets the Sprint codebase.)
     const draft = getAscensionPerkDraft();
     if (autoPicked && draft.length) {
       s.ascensionPerk = draft[0].id;
@@ -283,7 +321,7 @@ window.VibeCode.Progression = (function () {
     for (let i = 0; i < ASSISTANT_TIERS.length; i++) {
       if (lv >= ASSISTANT_TIERS[i].reqLevel) cur = ASSISTANT_TIERS[i];
     }
-    const infStage = lv >= 160 ? Math.floor((lv - 160) / 40) + 1 : 0;
+    const infStage = lv >= 130 ? Math.floor((lv - 130) / 20) + 1 : 0;
     return { ...cur, infStage };
   }
 
@@ -291,10 +329,10 @@ window.VibeCode.Progression = (function () {
     const s = S();
     const lv = s.level || 1;
     const asc = s.ascension || 0;
-    // +8% per infinite level, x1.6 per breakthrough, plus +15% extra per Tier-7+ infinite ascension
+    // +8% per infinite level, x1.6 per breakthrough, plus +15% extra per Tier-9+ infinite ascension
     const lvMult = 1 + (lv - 1) * 0.08;
     const ascMult = Math.pow(1.6, asc);
-    const infBonus = asc >= 16 ? (1 + (asc - 15) * 0.15) : 1;
+    const infBonus = asc >= 13 ? (1 + (asc - 12) * 0.15) : 1;
     return lvMult * ascMult * infBonus;
   }
 
@@ -308,7 +346,7 @@ window.VibeCode.Progression = (function () {
     const s = S();
     const a = s.assistant;
     if (a.coffeeCd > 0) return null;
-    const isTier5 = (s.level || 1) >= 80;
+    const isTier5 = (s.level || 1) >= 50;
     const mult = isTier5 ? 3 : 2;
     const dur = isTier5 ? 120 : 60;
     const cdBase = (s.ascension || 0) >= 2 ? 70 : 90;
@@ -320,44 +358,76 @@ window.VibeCode.Progression = (function () {
     return { mult, dur };
   }
 
-  // Smart ROI Advisor for Assistant Chat & Panel
+  // Smart Offline Telemetry & True ROI Advisor (cost / deltaOutput payback analysis)
   function getBestAdvice() {
     const s = S();
     const eco = window.VibeCode.Economy;
     const bn = window.VibeCode.BigNum;
-    const lang = s.lang;
+    const en = s.lang === 'en';
 
     if (canAscend()) {
-      return lang === 'vi'
-        ? `⚡ Sếp đã chạm mốc đột phá Lv.${s.level}! Hãy bấm nút CHUYỂN CẤP ngay để nhận x1.6 toàn bộ sản lượng + Tech Coins!`
-        : `⚡ Boss! You hit Breakthrough Lv.${s.level}! Click ASCEND NOW for permanent x1.6 output + Tech Coins!`;
+      return en
+        ? `⚡ Ready to Promote at Lv.${s.level}! Zero reset (keeps Lines & Shop) — claim x1.6 Global + Archetype Perk now!`
+        : `⚡ Đủ điều kiện Thăng Chức Lv.${s.level}! Không reset Shop/Lines — bấm nhận ngay x1.6 Toàn Cục + Thẻ Chiến Thuật!`;
     }
-    if ((s.techDebt || 0) >= 70) {
-      return lang === 'vi'
-        ? `🧹 Tech Debt đang cao (${Math.round(s.techDebt)}%) làm chậm Auto! Hãy bấm Refactor hoặc Review PR để xả nợ ngay.`
-        : `🧹 Tech Debt is critical (${Math.round(s.techDebt)}%) slowing Auto! Click Refactor or Review PR to clean up.`;
+    const debt = Math.round(s.techDebt || 0);
+    if (debt >= 70) {
+      return en
+        ? `🚨 Spaghetti Debt (${debt}%) is cutting Auto by -22%! Run Refactor or Review PR to clear debt now.`
+        : `🚨 Tech Debt quá cao (${debt}%) đang giảm -22% Auto! Hãy bấm Refactor hoặc Review PR để xả nợ ngay.`;
     }
-    if (window.VibeCode.Prestige.canMerge()) {
-      return lang === 'vi'
-        ? `⑂ Pull Request Sprint v${s.sprint}.0 đã sẵn sàng Merge! Vào tab Merge để ra mắt sản phẩm mới & nhận +${window.VibeCode.Prestige.getPendingCoins()}🪙 Tech Coins.`
-        : `⑂ Sprint v${s.sprint}.0 PR is ready to Merge! Ship your new Product for +${window.VibeCode.Prestige.getPendingCoins()}🪙 Tech Coins!`;
+    if (window.VibeCode.Prestige && window.VibeCode.Prestige.canMerge()) {
+      const coins = window.VibeCode.Prestige.getPendingCoins();
+      if (debt > 25) {
+        return en
+          ? `⑂ Sprint v${s.sprint}.0 PR is ready — WAIT! Refactor Tech Debt ≤ 25% first to earn +15% bonus Tech Coins!`
+          : `⑂ PR Sprint v${s.sprint}.0 đã sẵn sàng — KHOAN ĐÃ! Xả Tech Debt xuống ≤ 25% trước để ăn thêm +15% 🪙 Tech Coins!`;
+      }
+      return en
+        ? `⑂ Clean PR Sprint v${s.sprint}.0 ready! Merge now to ship your next Product & claim +${coins}🪙 (+15% Clean bonus).`
+        : `⑂ PR Sprint v${s.sprint}.0 cực sạch! Merge ngay để ship sản phẩm mới & nhận +${coins}🪙 (đã kèm +15% Clean).`;
     }
-    // Find cheapest affordable Auto or Tap upgrade
+
+    // Compute true ROI (lowest payback time = cost / gained output/sec)
     const d = window.VibeCode.Data;
     const disc = eco.getCostDiscount();
-    let best = null;
-    d.AUTO_UPGRADES.concat(d.TAP_UPGRADES).forEach(u => {
-      const isAuto = u.rate !== undefined;
-      const lv = (isAuto ? s.autoLevels[u.id] : s.tapLevels[u.id]) || 0;
+    const globalMult = eco.getGlobalMult ? eco.getGlobalMult() : 1;
+    let bestAuto = null;
+    d.AUTO_UPGRADES.forEach(u => {
+      const lv = s.autoLevels[u.id] || 0;
       const cost = bn.bulkCost(u.baseCost, u.growth, lv, 1, disc);
-      if (!best || cost < best.cost) best = { name: lang === 'vi' ? u.nameVi : u.nameEn, cost, isAuto };
+      const gainPerSec = Math.max(0.01, (u.rate || 1) * globalMult);
+      const paybackSec = cost / gainPerSec;
+      const affordable = s.lines >= cost;
+      const score = paybackSec * (affordable ? 0.65 : 1.0);
+      if (!bestAuto || score < bestAuto.score) {
+        bestAuto = { name: en ? u.nameEn : u.nameVi, cost, paybackSec, affordable, score };
+      }
     });
-    if (best) {
-      return lang === 'vi'
-        ? `💡 Gợi ý tối ưu: Ưu tiên mua "${best.name}" (${bn.format(best.cost)} Lines) và học Learn Path để tích +3% Global vĩnh viễn mỗi bài!`
-        : `💡 Best ROI right now: Upgrade "${best.name}" (${bn.format(best.cost)} Lines) and complete Learn lessons for +3% permanent Global each!`;
+
+    if (bestAuto && (eco.getAutoRate() > 0 || bestAuto.affordable)) {
+      const pbTxt = bestAuto.paybackSec < 3600 ? bn.formatTime(Math.max(1, Math.round(bestAuto.paybackSec))) : '>1h';
+      const status = bestAuto.affordable
+        ? (en ? 'buy now' : 'mua ngay')
+        : (en ? `save ${bn.format(Math.max(0, bestAuto.cost - s.lines))} more` : `cần thêm ${bn.format(Math.max(0, bestAuto.cost - s.lines))}`);
+      return en
+        ? `💡 Best Auto ROI: "${bestAuto.name}" (${bn.format(bestAuto.cost)} Lines • ~${pbTxt} payback — ${status}).`
+        : `💡 ROI Auto tối ưu nhất: "${bestAuto.name}" (${bn.format(bestAuto.cost)} Lines • hồi vốn ~${pbTxt} — ${status}).`;
     }
-    return lang === 'vi' ? 'Gõ code đều tay nhé Sếp!' : 'Keep writing clean code, Boss!';
+
+    // Early game fallback: cheapest Tap upgrade
+    let bestTap = null;
+    d.TAP_UPGRADES.forEach(u => {
+      const lv = s.tapLevels[u.id] || 0;
+      const cost = bn.bulkCost(u.baseCost, u.growth, lv, 1, disc);
+      if (!bestTap || cost < bestTap.cost) bestTap = { name: en ? u.nameEn : u.nameVi, cost };
+    });
+    if (bestTap) {
+      return en
+        ? `💡 Early ROI: Grab "${bestTap.name}" (${bn.format(bestTap.cost)} Lines) to speed up your first Auto unlock!`
+        : `💡 Gợi ý đầu game: Mua "${bestTap.name}" (${bn.format(bestTap.cost)} Lines) để mở khóa Auto nhanh hơn!`;
+    }
+    return en ? 'Keep shipping clean code, Boss!' : 'Gõ code đều tay nhé Sếp!';
   }
 
   // Real-time period & dynamic offline Weather synced to real hour
@@ -422,17 +492,17 @@ window.VibeCode.Progression = (function () {
     return `📊 BÁO CÁO TÌNH HÌNH — ${rank.vi} (Lv.${ep.level}/${ep.cap}, ${ep.pct.toFixed(0)}% EXP) | Sản lượng: ${bn.format(eco.getTapPower())}/tap & ${bn.format(eco.getAutoRate())}/s | Merge PR v${s.sprint}.0: ${pres.getProgressPct().toFixed(1)}% | Roadmap: ${ms.pct}% | Chứng chỉ: ${certCount}/5 | Bug đã sửa: ${s.stats.bugsFixed}. ${getBestAdvice()}`;
   }
 
-  // Periodic Auto-Assistant execution (runs inside Loop; cadence scales faster with Affection & Tier 10!)
+  // Periodic Auto-Assistant execution (earlier idle milestones for smooth long-term hands-off play!)
   const AUTO_KEYS = [
     { key: 'autoShip',       reqLevel: 10 },
-    { key: 'autoFixBug',     reqLevel: 30 },
-    { key: 'autoUpgrade',    reqLevel: 50 },
-    { key: 'autoVibe',       reqLevel: 80 },
-    { key: 'autoVibePrompt', reqLevel: 120 },
-    { key: 'autoCoffee',     reqLevel: 200 },
-    { key: 'autoRefactor',   reqLevel: 200 },
-    { key: 'autoSev1',       reqLevel: 250 },
-    { key: 'autoAscend',     reqLevel: 300 }
+    { key: 'autoFixBug',     reqLevel: 20 },
+    { key: 'autoUpgrade',    reqLevel: 30 },
+    { key: 'autoVibe',       reqLevel: 50 },
+    { key: 'autoCoffee',     reqLevel: 70 },
+    { key: 'autoRefactor',   reqLevel: 70 },
+    { key: 'autoVibePrompt', reqLevel: 90 },
+    { key: 'autoSev1',       reqLevel: 110 },
+    { key: 'autoAscend',     reqLevel: 150 }
   ];
 
   let autoAcc = 0;
@@ -442,11 +512,11 @@ window.VibeCode.Progression = (function () {
     const lv = S().level || 1;
     const asc = S().ascension || 0;
     const base = Math.max(0.8, 2.2 - asc * 0.12);
-    return lv >= 300 ? Math.max(0.6, +(base - 0.2).toFixed(2)) : +base.toFixed(2);
+    return lv >= 150 ? Math.max(0.6, +(base - 0.2).toFixed(2)) : +base.toFixed(2);
   }
 
   function hasTrioOverclock() {
-    return (S().level || 1) >= 300;
+    return (S().level || 1) >= 150;
   }
 
   function setAllAutoPilot(enabled) {
@@ -485,6 +555,11 @@ window.VibeCode.Progression = (function () {
     if (a.patCd > 0) a.patCd = Math.max(0, a.patCd - dt);
     if (a.rpsCd > 0) a.rpsCd = Math.max(0, a.rpsCd - dt);
     if (a.bobaBoostTimer > 0) a.bobaBoostTimer = Math.max(0, a.bobaBoostTimer - dt);
+    if ((a.resonanceTimer || 0) > 0) {
+      a.resonanceTimer = Math.max(0, a.resonanceTimer - dt);
+    }
+    const edBox = document.getElementById('editorBox');
+    if (edBox) edBox.classList.toggle('resonance-active', (a.resonanceTimer || 0) > 0);
 
     autoAcc += dt;
     const interval = getAutoPilotInterval();
@@ -496,8 +571,8 @@ window.VibeCode.Progression = (function () {
     const ev = window.VibeCode.EventsUI;
     let acted = false;
 
-    // Tier 10 (Lv.300+): Auto-Ascend Breakthrough
-    if (lv >= 300 && a.autoAscend && canAscend()) {
+    // Tier 10 (Lv.150+): Auto-Ascend Breakthrough
+    if (lv >= 150 && a.autoAscend && canAscend()) {
       const res = executeAscension(true);
       if (res) {
         acted = true;
@@ -515,8 +590,8 @@ window.VibeCode.Progression = (function () {
       }
     }
 
-    // Tier 9 (Lv.250+): Auto-Resolve SEV-1 Emergency
-    if (lv >= 250 && a.autoSev1 && ev && ev.autoStepSev1) {
+    // Tier 8 (Lv.110+): Auto-Resolve SEV-1 Emergency
+    if (lv >= 110 && a.autoSev1 && ev && ev.autoStepSev1) {
       const sevRes = ev.autoStepSev1();
       if (sevRes) {
         acted = true;
@@ -528,8 +603,8 @@ window.VibeCode.Progression = (function () {
       }
     }
 
-    // Tier 8 (Lv.200+): Auto-Brew Coffee
-    if (lv >= 200 && a.autoCoffee && a.coffeeCd <= 0) {
+    // Tier 6 (Lv.70+): Auto-Brew Coffee
+    if (lv >= 70 && a.autoCoffee && a.coffeeCd <= 0) {
       const cRes = brewCoffee();
       if (cRes) {
         acted = true;
@@ -537,8 +612,8 @@ window.VibeCode.Progression = (function () {
       }
     }
 
-    // Tier 8 (Lv.200+): Auto-Refactor Tech Debt (when >= 45%)
-    if (lv >= 200 && a.autoRefactor && ev && ev.autoRefactorDebt) {
+    // Tier 6 (Lv.70+): Auto-Refactor Tech Debt (when >= 45%)
+    if (lv >= 70 && a.autoRefactor && ev && ev.autoRefactorDebt) {
       const rRes = ev.autoRefactorDebt();
       if (rRes) {
         acted = true;
@@ -546,8 +621,8 @@ window.VibeCode.Progression = (function () {
       }
     }
 
-    // Tier 6 (Lv.120+): Real Auto-Vibe Prompt (safe risk & healthy Tech Debt)
-    if (lv >= 120 && a.autoVibePrompt && ev && ev.autoTriggerVibePrompt) {
+    // Tier 7 (Lv.90+): Real Auto-Vibe Prompt (safe risk & healthy Tech Debt)
+    if (lv >= 90 && a.autoVibePrompt && ev && ev.autoTriggerVibePrompt) {
       const vRes = ev.autoTriggerVibePrompt();
       if (vRes) {
         acted = true;
@@ -568,29 +643,27 @@ window.VibeCode.Progression = (function () {
       }
     }
 
-    // Tier 3 (Lv.30+): Auto-Fix Bugs on Logs
-    if (lv >= 30 && a.autoFixBug) {
-      const activeBug = document.querySelector('#logsFeed .bug-active');
-      if (activeBug) {
-        activeBug.click();
+    // Tier 3 (Lv.20+): Auto-Fix Bugs on Logs (silent, zero toast spam!)
+    if (lv >= 20 && a.autoFixBug && window.VibeCode.Logs && window.VibeCode.Logs.autoFixOldestBug) {
+      if (window.VibeCode.Logs.autoFixOldestBug()) {
         acted = true;
         recordAuto('🐛 Đã tự vá 1 Bug đỏ trên System Logs!', '🐛 Auto-fixed a red Bug on System Logs!', false);
       }
     }
 
-    // Tier 4 (Lv.50+): Smart Auto-Upgrade Shop (buys cheapest affordable Tap/Auto)
-    if (lv >= 50 && a.autoUpgrade) {
+    // Tier 4 (Lv.30+): Smart Auto-Upgrade Shop (buys cheapest affordable Tap/Auto)
+    if (lv >= 30 && a.autoUpgrade) {
       const d = window.VibeCode.Data;
       const bn = window.VibeCode.BigNum;
       const disc = eco.getCostDiscount();
       let pick = null;
       d.AUTO_UPGRADES.forEach(u => {
         const c = bn.bulkCost(u.baseCost, u.growth, s.autoLevels[u.id] || 0, 1, disc);
-        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'auto', id: u.id, c, name: u.name };
+        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'auto', id: u.id, c, name: u.nameVi || u.nameEn };
       });
       d.TAP_UPGRADES.forEach(u => {
         const c = bn.bulkCost(u.baseCost, u.growth, s.tapLevels[u.id] || 0, 1, disc);
-        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'tap', id: u.id, c, name: u.name };
+        if (s.lines >= c && (!pick || c < pick.c)) pick = { cat: 'tap', id: u.id, c, name: u.nameVi || u.nameEn };
       });
       if (pick && eco.buyUpgrade(pick.cat, pick.id)) {
         acted = true;
@@ -598,8 +671,8 @@ window.VibeCode.Progression = (function () {
       }
     }
 
-    // Tier 5 (Lv.80+): Auto-VibeSystems
-    if (lv >= 80 && a.autoVibe) {
+    // Tier 5 (Lv.50+): Auto-VibeSystems
+    if (lv >= 50 && a.autoVibe) {
       const pillars = window.VibeCode.VibeSystemsData.PILLARS;
       let pick = null;
       pillars.forEach(p => {
@@ -646,6 +719,7 @@ window.VibeCode.Progression = (function () {
     getAccessoryTapMult,
     getAccessoryBugMult,
     getAffectionQuizMult,
+    isResonanceActive,
     patAria,
     getOutfit,
     brewCoffee,

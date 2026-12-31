@@ -157,7 +157,7 @@ window.VibeCode.ExtraData = (function () {
     { id: 'tap_kernel',   col: 1, row: 0, parent: null,          icon: '⚡', baseCost: 1, growth: 1.8, maxLv: 20, name: 'TAP BOOST',       descVi: '+40% sức mạnh Tap/cấp', descEn: '+40% Tap power/lv' },
     { id: 'auto_kernel',  col: 1, row: 2, parent: 'tap_kernel',  icon: '⚙️', baseCost: 1, growth: 1.8, maxLv: 20, name: 'AUTO BOOST',      descVi: '+40% tốc độ Auto/cấp',  descEn: '+40% Auto rate/lv' },
     { id: 'cost_reduce',  col: 1, row: 3, parent: 'auto_kernel', icon: '⬇️', baseCost: 2, growth: 2.0, maxLv: 10, name: 'COST REDUCTION',  descVi: '-5% giá mọi nâng cấp/cấp', descEn: '-5% upgrade costs/lv' },
-    { id: 'offline_prod', col: 1, row: 4, parent: 'cost_reduce', icon: '🌙', baseCost: 2, growth: 2.0, maxLv: 10, name: 'OFFLINE PROD',    descVi: '+2h & +10% Offline/cấp', descEn: '+2h & +10% Offline/lv' },
+    { id: 'offline_prod', col: 1, row: 4, parent: 'cost_reduce', icon: '🌙', baseCost: 2, growth: 2.0, maxLv: 10, name: 'OFFLINE PROD',    descVi: '+4h (tối đa 48h) & +7.5% Offline/cấp', descEn: '+4h (max 48h) & +7.5% Offline/lv' },
     { id: 'hold_compile', col: 1, row: 5, parent: 'offline_prod',icon: '🎯', baseCost: 3, growth: 2.5, maxLv: 5,  name: 'HOLD COMPILER',   descVi: 'Giữ nút WRITE_CODE() để tự gõ liên tục (+3 tap/s/cấp)', descEn: 'Hold WRITE_CODE() to auto-fire (+3 taps/s/lv)' },
 
     // Left Branch: IDE & Tap (col = 0)
@@ -465,6 +465,91 @@ window.VibeCode.ExtraData = (function () {
       fixedLine: '  if (!val) val = await singleFlight("home_cfg", () => db.heavyQuery());',
       reasonVi: 'Dòng 3 gây Cache Stampede: khi key hết hạn, 10,000 request đồng loạt đập thẳng vào DB!',
       reasonEn: 'Line 3 triggers a Cache Stampede: on key expiry, thousands of requests slam the DB simultaneously!'
+    },
+    {
+      tier: 2, langs: ['react', 'javascript', 'typescript'], author: 'vibe-ai', file: 'components/Counter.jsx',
+      lines: [
+        'function AutoCounter() {',
+        '  const [count, setCount] = useState(0);',
+        '  useEffect(() => {',
+        '    const id = setInterval(() => setCount(count + 1), 1000);',
+        '    return () => clearInterval(id);',
+        '  }, []);',
+        '}'
+      ],
+      bugLine: 3,
+      fixedLine: '    const id = setInterval(() => setCount(c => c + 1), 1000);',
+      reasonVi: 'Dòng 4 dính Stale Closure trong React: count mãi bị kẹt ở 0 nên bộ đếm dừng cứng ở 1!',
+      reasonEn: 'Line 4 has a React Stale Closure: count stays 0 inside the effect, freezing the counter at 1!'
+    },
+    {
+      tier: 2, langs: ['javascript', 'typescript', 'python'], author: 'junior-dev', file: 'billing/checkout.js',
+      lines: [
+        'function canBuyBundle(wallet, a, b) {',
+        '  const total = a + b; // 0.1 + 0.2',
+        '  if (total === wallet) return true;',
+        '  return wallet > total;',
+        '}'
+      ],
+      bugLine: 2,
+      fixedLine: '  if (Math.round(total * 100) <= Math.round(wallet * 100)) return true;',
+      reasonVi: 'Dòng 3 so sánh === trực tiếp tiền tệ bằng số thực float (0.1 + 0.2 = 0.30000000000000004) — luôn lưu tiền bằng số nguyên cents!',
+      reasonEn: 'Line 3 compares floating-point money directly with === (0.1 + 0.2 !== 0.3) — always compute money in integer cents!'
+    },
+    {
+      tier: 3, langs: ['nodejs', 'express', 'typescript'], author: 'vibe-ai', file: 'auth/jwtGuard.js',
+      lines: [
+        'function requireAdmin(req, res, next) {',
+        '  const token = req.headers.authorization?.split(" ")[1];',
+        '  const payload = jwt.decode(token);',
+        '  if (payload?.role === "admin") return next();',
+        '  res.sendStatus(403);',
+        '}'
+      ],
+      bugLine: 2,
+      fixedLine: '  const payload = jwt.verify(token, process.env.JWT_SECRET);',
+      reasonVi: 'Dòng 3 dùng jwt.decode() chỉ giải mã Base64 mà KHÔNG kiểm tra chữ ký — hacker tự tạo JWT admin trong 3 giây!',
+      reasonEn: 'Line 3 calls jwt.decode() without verifying the signature — attackers can forge any admin JWT!'
+    },
+    {
+      tier: 3, langs: ['sql', 'nodejs', 'python'], author: 'mid-dev', file: 'payments/transfer.sql',
+      lines: [
+        '-- Transfer $500 from A to B',
+        'UPDATE accounts SET bal = bal - 500 WHERE id = 1;',
+        '-- Server crashes right here!',
+        'UPDATE accounts SET bal = bal + 500 WHERE id = 2;'
+      ],
+      bugLine: 1,
+      fixedLine: 'BEGIN; UPDATE accounts SET bal = bal - 500 WHERE id = 1 AND bal >= 500; ... COMMIT;',
+      reasonVi: 'Dòng 2 chạy UPDATE ngoài Transaction (BEGIN/COMMIT) — nếu server sập giữa chừng thì tiền bốc hơi khỏi hệ thống!',
+      reasonEn: 'Line 2 mutates balances outside a DB Transaction (BEGIN/COMMIT) — a mid-flight crash permanently destroys money!'
+    },
+    {
+      tier: 3, langs: ['typescript', 'javascript', 'nodejs'], author: 'vibe-ai', file: 'utils/validate.ts',
+      lines: [
+        'export function isValidSlug(input: string): boolean {',
+        '  const re = /^([a-z0-9]+)+$/;',
+        '  return re.test(input);',
+        '}'
+      ],
+      bugLine: 1,
+      fixedLine: '  const re = /^[a-z0-9]+$/;',
+      reasonVi: 'Dòng 2 chứa nested quantifier ([a-z0-9]+)+ gây lỗi ReDoS (Catastrophic Backtracking) — 1 chuỗi 35 ký tự làm treo 100% CPU!',
+      reasonEn: 'Line 2 has a nested quantifier ([a-z0-9]+)+ causing ReDoS — a 35-char crafted input freezes 100% CPU!'
+    },
+    {
+      tier: 3, langs: ['java', 'csharp', 'cpp'], author: 'senior-dev', file: 'core/Transfer.java',
+      lines: [
+        'void transfer(Account from, Account to, long amt) {',
+        '  synchronized (from) {',
+        '    synchronized (to) { from.bal -= amt; to.bal += amt; }',
+        '  }',
+        '}'
+      ],
+      bugLine: 1,
+      fixedLine: '  Account first = from.id < to.id ? from : to; // strict lock order!',
+      reasonVi: 'Dòng 2 khóa theo thứ tự tham số động (from → to): 2 luồng chuyển ngược chiều A↔B sẽ gây Deadlock treo chết hệ thống!',
+      reasonEn: 'Line 2 acquires locks in dynamic argument order: concurrent A→B and B→A transfers trigger a classic Deadlock!'
     }
   ];
 
@@ -484,6 +569,82 @@ window.VibeCode.ExtraData = (function () {
     { id: 'millionaire',     icon: '💎', nameVi: 'CLB 1 Triệu Dòng',    nameEn: '1M LOC Club',         descVi: 'Viết tổng cộng 1,000,000 Lines of Code',   descEn: 'Write 1,000,000 total Lines of Code',           check: (s) => (s.totalLines || 0) >= 1e6 }
   ];
 
+  // 10. 10-Second Output Predictor Mini-Game (Classic JS/Python Dev Gotchas!)
+  const OUTPUT_PREDICTORS = [
+    {
+      tier: 1, lang: 'JavaScript', code: 'console.log("1" + 2 + 3);',
+      opts: ['"123"', '"15"', '6', 'NaN'], ans: 0,
+      expVi: 'Cộng từ trái sang phải: "1" + 2 thành chuỗi "12", rồi + 3 thành "123"!',
+      expEn: 'Evaluated left-to-right: "1" + 2 becomes string "12", then + 3 gives "123"!'
+    },
+    {
+      tier: 1, lang: 'JavaScript', code: 'console.log(1 + 2 + "3");',
+      opts: ['"123"', '"33"', '6', 'TypeError'], ans: 1,
+      expVi: '1 + 2 cộng số trước ra 3, sau đó mới nối với chuỗi "3" thành "33"!',
+      expEn: '1 + 2 adds numerically to 3 first, then concatenates with "3" to make "33"!'
+    },
+    {
+      tier: 1, lang: 'JavaScript', code: 'console.log(typeof null);',
+      opts: ['"null"', '"undefined"', '"object"', '"boolean"'], ans: 2,
+      expVi: 'Lỗi lịch sử từ năm 1995 của JavaScript: typeof null luôn trả về "object"!',
+      expEn: 'A famous 1995 JavaScript quirk kept for compatibility: typeof null === "object"!'
+    },
+    {
+      tier: 1, lang: 'Python', code: 'print([1, 2] * 2)',
+      opts: ['[2, 4]', '[1, 2, 1, 2]', '[1, 2, 2]', 'TypeError'], ans: 1,
+      expVi: 'Trong Python, nhân list với số nguyên n sẽ lặp lại list đó n lần!',
+      expEn: 'In Python, multiplying a list by n repeats its elements n times!'
+    },
+    {
+      tier: 1, lang: 'JavaScript', code: 'console.log(Boolean("false"));',
+      opts: ['false', 'true', 'undefined', 'SyntaxError'], ans: 1,
+      expVi: 'Mọi chuỗi khác rỗng trong JS (kể cả "false" hay "0") đều là truthy (true)!',
+      expEn: 'Any non-empty string in JS (even "false") is truthy!'
+    },
+    {
+      tier: 2, lang: 'JavaScript', code: 'console.log([1, 2, 10].sort());',
+      opts: ['[1, 2, 10]', '[1, 10, 2]', '[10, 2, 1]', 'Error'], ans: 1,
+      expVi: 'sort() mặc định sắp xếp theo thứ tự bảng chữ cái ("10" đứng trước "2") — nhớ truyền (a,b)=>a-b!',
+      expEn: 'Default .sort() compares strings alphabetically ("10" comes before "2") — pass (a,b)=>a-b!'
+    },
+    {
+      tier: 2, lang: 'JavaScript', code: 'console.log(0.1 + 0.2 === 0.3);',
+      opts: ['true', 'false', 'NaN', '0.3'], ans: 1,
+      expVi: 'Số thực dấu phẩy động IEEE 754: 0.1 + 0.2 = 0.30000000000000004 !== 0.3!',
+      expEn: 'IEEE 754 floating point: 0.1 + 0.2 equals 0.30000000000000004, not 0.3!'
+    },
+    {
+      tier: 2, lang: 'JavaScript', code: 'const a = { x: 1 };\nconst b = a; b.x = 9;\nconsole.log(a.x);',
+      opts: ['1', '9', 'undefined', 'Error'], ans: 1,
+      expVi: 'Object gán theo tham chiếu (reference): sửa b.x cũng sửa luôn a.x!',
+      expEn: 'Objects are assigned by reference: mutating b.x mutates a.x too!'
+    },
+    {
+      tier: 2, lang: 'Python', code: 'print(bool("0"))',
+      opts: ['False', 'True', '0', 'None'], ans: 1,
+      expVi: 'Trong Python, chuỗi "0" có độ dài 1 (khác rỗng) nên bool("0") là True!',
+      expEn: 'In Python, "0" is a non-empty string, so bool("0") evaluates to True!'
+    },
+    {
+      tier: 3, lang: 'JavaScript', code: 'console.log(NaN === NaN);',
+      opts: ['true', 'false', 'NaN', 'TypeError'], ans: 1,
+      expVi: 'Theo chuẩn IEEE 754, NaN là giá trị duy nhất không bằng chính nó — hãy dùng Number.isNaN()!',
+      expEn: 'By IEEE 754 spec, NaN is the only value not equal to itself — use Number.isNaN()!'
+    },
+    {
+      tier: 3, lang: 'JavaScript', code: 'Promise.resolve(2).then(x => console.log(x));\nconsole.log(1);',
+      opts: ['2 rồi 1', '1 rồi 2', 'Chỉ in 1', 'undefined'], ans: 1,
+      expVi: 'Code đồng bộ console.log(1) chạy trước, Microtask (.then) chạy ngay sau khi Call Stack trống!',
+      expEn: 'Synchronous console.log(1) runs first; the Promise microtask executes right after!'
+    },
+    {
+      tier: 3, lang: 'JavaScript', code: 'console.log([] == ![]);',
+      opts: ['false', 'true', 'TypeError', 'NaN'], ans: 1,
+      expVi: 'Cú lừa ép kiểu kinh điển của JS: ![] là false (0), [] ép sang chuỗi "" (0) → 0 == 0 → true!',
+      expEn: 'Classic JS type coercion: ![] is false (0), [] coerces to "" (0) → 0 == 0 → true!'
+    }
+  ];
+
   return {
     VIBE_PROMPTS,
     PR_REVIEWS,
@@ -494,6 +655,7 @@ window.VibeCode.ExtraData = (function () {
     PRODUCTS,
     SPRINT_CONTRACTS,
     CODE_BUG_DIFFS,
+    OUTPUT_PREDICTORS,
     ACHIEVEMENTS
   };
 })();

@@ -1,5 +1,5 @@
 // iOS Safari & Cloudflare Pages safe Offline Service Worker for VibeCode Empire PWA
-const CACHE_NAME = 'vibecode-empire-pwa-v38';
+const CACHE_NAME = 'vibecode-empire-pwa-v53';
 const ASSETS = [
   './',
   './index.html',

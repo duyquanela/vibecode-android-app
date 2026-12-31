@@ -10,14 +10,85 @@ window.VibeCode.DeskCanvas = (function () {
   let ariaCelebrate = 0;
   let ariaMood = 'normal';
   let ariaMoodTimer = 0;
+  let ariaIdlePose = false;
+  let idleSec = 0;
+  let hiddenAt = 0;
+  let cheeredPrSprint = 0;
+  let lateNightCareAcc = 0;
+  let resonanceHeartAcc = 0;
+  let banterTimeout = null;
   let quoteTimer = 0;
+
+  // 3-beat lively office banter between AI Hover-Bot ({ai}), Code Bot ({cb}) & Aria ({a})!
+  let banterTimeout2 = null;
+  const TRIO_BANTER = {
+    vi: [
+      { b1: '💻 {cb}: Tao vừa gõ 500 dòng 0 lỗi!',              b2: '🤖 {ai}: Trong đó 499 dòng là comment à?',            b3: '👩‍💼 {a}: Hai đứa im để Sếp code coi! 😤',             first: 'code' },
+      { b1: '🤖 {ai}: Đề xuất viết lại toàn bộ bằng Rust!',     b2: '💻 {cb}: Thôi xin, biên dịch tới sáng mai à?!',       b3: '👩‍💼 {a}: Khoan đã, đừng làm Tech Debt nổ tung!',      first: 'ai' },
+      { b1: '🤖 {ai}: 17h thứ 6 rồi, push thẳng lên main nhé?', b2: '💻 {cb}: Ý hay! Em chuẩn bị sẵn phím Enter nè!',      b3: '👩‍💼 {a}: Cấm tuyệt đối! Muốn nổ SEV-1 hả? 🚨',       first: 'ai' },
+      { b1: '💻 {cb}: Máy em chạy ngon mà, lỗi tại server!',    b2: '🤖 {ai}: Nhưng chính mày vừa sửa file config...',     b3: '👩‍💼 {a}: Câu kinh điển mọi dev luôn đó 😅',           first: 'code' },
+      { b1: '🤖 {ai}: Đang mở 84 tab Chrome tìm 1 dòng CSS...', b2: '💻 {cb}: RAM 64GB cũng sắp bốc khói rồi kìa!',        b3: '👩‍💼 {a}: Để em căn giữa bằng flex cho nhanh!',        first: 'ai' },
+      { b1: '💻 {cb}: Xóa thử dòng comment cũ... ủa crash?!',   b2: '🤖 {ai}: Đó là dòng comment chịu lực đó ông ơi!',     b3: '👩‍💼 {a}: Ctrl+Z ngay lập tức! 😂',                   first: 'code' }
+    ],
+    en: [
+      { b1: '💻 {cb}: Just wrote 500 lines with zero bugs!',    b2: '🤖 {ai}: Are 499 of those lines comments?',           b3: '👩‍💼 {a}: Quiet you two, let Boss code! 😤',          first: 'code' },
+      { b1: '🤖 {ai}: Proposal — rewrite everything in Rust!',  b2: '💻 {cb}: Wait, do we have 6 hours to compile?!',      b3: '👩‍💼 {a}: Hold on, do NOT spike Tech Debt!',          first: 'ai' },
+      { b1: '🤖 {ai}: Friday 5PM — force push to main?',        b2: '💻 {cb}: Say less, finger on Enter!',                 b3: '👩‍💼 {a}: Denied! Do you want a SEV-1 outage?! 🚨',   first: 'ai' },
+      { b1: '💻 {cb}: Works on my machine — prod is broken!',   b2: '🤖 {ai}: You literally just edited prod.env...',      b3: '👩‍💼 {a}: Classic developer excuse right there 😅',   first: 'code' },
+      { b1: '🤖 {ai}: 84 Chrome tabs open to center a div...',  b2: '💻 {cb}: Our 64GB RAM is begging for mercy!',         b3: '👩‍💼 {a}: Just use display:flex + center!',           first: 'ai' },
+      { b1: '💻 {cb}: Deleted an old comment... prod crashed!', b2: '🤖 {ai}: That was a load-bearing comment!',           b3: '👩‍💼 {a}: Hit Ctrl+Z immediately! 😂',                first: 'code' }
+    ],
+    devotedVi: [
+      { b1: '💻 {cb}: Sao {a} lúc nào cũng đứng sát bên {u} vậy?', b2: '🤖 {ai}: Hệ số gắn kết đo được vượt 9999% rồi!', b3: '💖 {a}: Vì {u} là Người Chơi Đầu đặc biệt nhất đó ✨', first: 'code' }
+    ],
+    devotedEn: [
+      { b1: '💻 {cb}: Why does {a} stay right beside {u}?',        b2: '🤖 {ai}: Bond telemetry just broke 9999%!',        b3: '💖 {a}: Declared const forever for {u} ✨',          first: 'code' }
+    ]
+  };
+
+  function playTrioBanter(el) {
+    const s = window.VibeCode.State.data;
+    const en = s.lang === 'en';
+    const aName = (s.assistant && s.assistant.name) || 'Aria';
+    const aiName = (s.bots && s.bots.aiName) || 'AI Bot';
+    const cbName = (s.bots && s.bots.codeName) || 'Code Bot';
+    const devoted = isDevoted();
+    const u = devoted && window.VibeCode.AriaExtras ? window.VibeCode.AriaExtras.getDevotedCallName() : '';
+    let pool = TRIO_BANTER[en ? 'en' : 'vi'];
+    if (devoted && Math.random() < 0.35) {
+      pool = TRIO_BANTER[en ? 'devotedEn' : 'devotedVi'];
+    }
+    const trio = pool[Math.floor(Math.random() * pool.length)];
+    const fmt = (str) => str.replace(/\{a\}/g, aName).replace(/\{ai\}/g, aiName).replace(/\{cb\}/g, cbName).replace(/\{u\}/g, u);
+    el.textContent = fmt(trio.b1);
+    if (trio.first === 'ai') aiPulse = 0.9;
+    else pulse = 0.9;
+    clearTimeout(banterTimeout);
+    clearTimeout(banterTimeout2);
+    banterTimeout = setTimeout(() => {
+      const b = document.getElementById('botBubble');
+      if (b) {
+        b.textContent = fmt(trio.b2);
+        if (trio.first === 'ai') pulse = 0.9;
+        else aiPulse = 0.9;
+      }
+    }, 2800);
+    banterTimeout2 = setTimeout(() => {
+      const b = document.getElementById('botBubble');
+      if (b) {
+        b.textContent = fmt(trio.b3);
+        ariaCelebrate = Math.max(ariaCelebrate, 0.7);
+      }
+    }, 5600);
+  }
   let sparks = [];
   let hearts = [];
 
   // Virtual 320x104 click hitboxes for the Tech Trio
-  const AI_BOT_BOX = { x: 180, y: 20, w: 34, h: 52 };
-  const ARIA_BOX   = { x: 218, y: 16, w: 38, h: 62 };
-  const BOT_BOX    = { x: 262, y: 28, w: 36, h: 46 };
+  const AI_BOT_BOX   = { x: 180, y: 20, w: 34, h: 52 };
+  const ARIA_BOX     = { x: 218, y: 16, w: 38, h: 62 };
+  const BOT_BOX      = { x: 262, y: 28, w: 36, h: 46 };
+  const OVERDRIVE_BOX = { x: 176, y: 2, w: 126, h: 18 };
 
   function isDevoted() {
     return !!(window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode());
@@ -48,29 +119,67 @@ window.VibeCode.DeskCanvas = (function () {
     ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
+    const resetIdle = () => {
+      idleSec = 0;
+      if (ariaIdlePose) ariaIdlePose = false;
+    };
+    window.addEventListener('pointerdown', resetIdle, { passive: true });
+    window.addEventListener('keydown', resetIdle, { passive: true });
+
+    // Founding Player Living Aria: warm welcome right when returning from another browser tab (>= 45s away)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+      } else if (hiddenAt > 0) {
+        const awayMs = Date.now() - hiddenAt;
+        hiddenAt = 0;
+        if (awayMs >= 45000 && isDevoted()) {
+          idleSec = 0;
+          ariaIdlePose = false;
+          triggerAriaMood('love', 3.2);
+          spawnAriaHearts(5);
+          const el = document.getElementById('botBubble');
+          if (el) {
+            const en = window.VibeCode.State.data.lang === 'en';
+            const u = window.VibeCode.AriaExtras.getDevotedCallName();
+            el.textContent = en
+              ? `Welcome back to the tab, ${u}! I watched over everything 💖`
+              : `Mừng ${u} vừa quay lại tab! Em vẫn trông chừng code suốt nãy giờ 💖`;
+          }
+        }
+      }
+    });
+
     canvas.addEventListener('mousemove', (e) => {
       const pt = toVirtual(e);
-      const hit = inBox(pt, AI_BOT_BOX) || inBox(pt, ARIA_BOX) || inBox(pt, BOT_BOX);
+      const odReady = !!(window.VibeCode.BotsUI && window.VibeCode.BotsUI.isOverdriveReady && window.VibeCode.BotsUI.isOverdriveReady());
+      const hit = (odReady && inBox(pt, OVERDRIVE_BOX)) || inBox(pt, AI_BOT_BOX) || inBox(pt, ARIA_BOX) || inBox(pt, BOT_BOX);
       canvas.style.cursor = hit ? 'pointer' : 'default';
     });
 
     canvas.addEventListener('click', (e) => {
       const pt = toVirtual(e);
+      const Bots = window.VibeCode.BotsUI;
+      if (Bots && Bots.isOverdriveReady && Bots.isOverdriveReady() && (inBox(pt, OVERDRIVE_BOX) || inBox(pt, ARIA_BOX))) {
+        Bots.triggerTrioOverdrive();
+        return;
+      }
       if (inBox(pt, ARIA_BOX)) {
         triggerCelebrate();
         if (window.VibeCode.AssistantUI) window.VibeCode.AssistantUI.openPanel();
       } else if (inBox(pt, AI_BOT_BOX)) {
         aiPulse = 1.4;
         if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
+        const bName = (window.VibeCode.State.data.bots && window.VibeCode.State.data.bots.aiName) || 'AI Hover-Bot';
         const el = document.getElementById('botBubble');
-        if (el) el.textContent = '✨ AI Hover-Bot online!';
-        if (window.VibeCode.BotsUI) window.VibeCode.BotsUI.openAiBotModal();
+        if (el) el.textContent = `✨ ${bName} online!`;
+        if (Bots) Bots.openAiBotModal();
       } else if (inBox(pt, BOT_BOX)) {
         pulse = 1.2;
         if (window.VibeCode.Audio) window.VibeCode.Audio.keyClick(true);
         const el = document.getElementById('botBubble');
         if (el) el.textContent = pickBotQuote();
-        if (window.VibeCode.BotsUI) window.VibeCode.BotsUI.openCodeBotModal();
+        if (Bots) Bots.openCodeBotModal();
       }
     });
   }
@@ -329,21 +438,73 @@ window.VibeCode.DeskCanvas = (function () {
     }
   }
 
-  // LEFT ROBOT: Cute Floating White "AI" Hover-Bot with customizable Energy Core!
+  // LEFT ROBOT: AI Hover-Bot with 5 Evolution Forms (Mk.I -> Mk.V) & Rocket Squad Mission Launch!
   function drawAiHoverBot() {
-    const hover = Math.sin(time * 3.8 + 1.2) * 3.2 - aiPulse * 4;
+    const Bots = window.VibeCode.BotsUI;
+    const away = !!(Bots && Bots.isBotOnMission && Bots.isBotOnMission('ai'));
+    const launch = Bots && Bots.getLaunchAnim ? Bots.getLaunchAnim('ai') : 0;
+    const colObj = Bots ? Bots.getAiColorObj() : { hex: '#38bdf8', hi: '#e0f2fe', ring: 'rgba(56,189,248,' };
+    const mk = Bots && Bots.getBotMark ? Bots.getBotMark('ai').mk : 1;
     const x = 184;
+
+    // Away on Squad Mission (after rocket blastoff): draw pulsing radar beacon on launch pad
+    if (away && launch <= 0) {
+      const rPulse = 0.35 + Math.sin(time * 5) * 0.25;
+      px(x + 3, 66, 20, 3, `rgba(250, 204, 21, ${rPulse})`);
+      px(x + 8, 60, 10, 6, '#1e293b');
+      px(x + 11, 56, 4, 4, '#facc15');
+      px(x + 12, 52 - (Math.floor(time * 8) % 6), 2, 2, '#38bdf8');
+      return;
+    }
+
+    const blastOffset = launch > 0 ? Math.pow(1.6 - launch, 2) * 58 : 0;
+    const hover = Math.sin(time * 3.8 + 1.2) * 3.2 - aiPulse * 4 - blastOffset;
     const y = 30 + hover;
-    const colObj = window.VibeCode.BotsUI ? window.VibeCode.BotsUI.getAiColorObj() : { hex: '#38bdf8', hi: '#e0f2fe', ring: 'rgba(56,189,248,' };
+
+    // Rocket takeoff flame exhaust!
+    if (launch > 0) {
+      px(x + 9, y + 34, 8, 8, '#f97316');
+      px(x + 11, y + 36, 4, 10, '#fde047');
+    }
+
+    // Mk.V (Lv.30): Rainbow prism scan beam downward
+    if (mk >= 5) {
+      const pHue = Math.floor((time * 90) % 360);
+      ctx.fillStyle = `hsla(${pHue}, 95%, 65%, 0.16)`;
+      ctx.fillRect(Math.floor(x + 3), Math.floor(y + 34), 20, 32);
+    }
 
     // Glowing hover ring underneath on the desk
     const ringGlow = 0.45 + Math.sin(time * 5) * 0.25;
     px(x + 4, 67, 18, 2, `${colObj.ring}${ringGlow})`);
     px(x + 7, 68, 12, 2, `${colObj.ring}${Math.min(1, ringGlow + 0.25)})`);
 
-    // Top antenna + glowing orb
-    px(x + 12, y - 5, 2, 5, '#cbd5e1');
-    px(x + 11, y - 7, 4, 3, aiPulse > 0.1 ? '#3fb950' : colObj.hex);
+    // Mk.III+ (Lv.10+): Orbiting energy halo ring around AI Bot
+    if (mk >= 3) {
+      const ox = x + 13 + Math.cos(time * 4.2) * 14;
+      const oy = y + 18 + Math.sin(time * 4.2) * 4;
+      px(ox - 1, oy - 1, 3, 3, mk >= 5 ? `hsl(${Math.floor((time * 100) % 360)}, 95%, 68%)` : colObj.hex);
+    }
+
+    // Mk.IV+ (Lv.20+): 2 mini escort drones flanking left & right
+    if (mk >= 4) {
+      const db = Math.sin(time * 5.2) * 2.5;
+      px(x - 7, y + 6 + db, 5, 4, '#e2e8f0');
+      px(x - 6, y + 7 + db, 3, 2, colObj.hex);
+      px(x + 28, y + 6 - db, 5, 4, '#e2e8f0');
+      px(x + 29, y + 7 - db, 3, 2, colObj.hex);
+    }
+
+    // Top antenna(s): Mk.II+ gets dual holographic antennas!
+    if (mk >= 2) {
+      px(x + 7, y - 5, 2, 5, '#cbd5e1');
+      px(x + 6, y - 7, 4, 3, colObj.hex);
+      px(x + 17, y - 5, 2, 5, '#cbd5e1');
+      px(x + 16, y - 7, 4, 3, mk >= 5 ? '#facc15' : colObj.hex);
+    } else {
+      px(x + 12, y - 5, 2, 5, '#cbd5e1');
+      px(x + 11, y - 7, 4, 3, aiPulse > 0.1 ? '#3fb950' : colObj.hex);
+    }
 
     // Rounded glossy white head
     px(x + 4, y, 18, 2, '#f8fafc');
@@ -356,8 +517,8 @@ window.VibeCode.DeskCanvas = (function () {
     px(x + 5, y + 4, 16, 9, '#090e1a');
     px(x + 6, y + 3, 14, 11, '#090e1a');
 
-    // Glowing energy eyes
-    const eyeCol = aiPulse > 0.1 ? '#3fb950' : colObj.hex;
+    // Glowing energy eyes (rainbow prism at Mk.V!)
+    const eyeCol = mk >= 5 ? `hsl(${Math.floor((time * 110) % 360)}, 95%, 65%)` : (aiPulse > 0.1 ? '#3fb950' : colObj.hex);
     px(x + 7, y + 6, 4, 4, eyeCol);
     px(x + 8, y + 7, 2, 2, colObj.hi);
     px(x + 15, y + 6, 4, 4, eyeCol);
@@ -366,12 +527,12 @@ window.VibeCode.DeskCanvas = (function () {
     // Tapered floating white body + little hovering arms
     px(x + 5, y + 18, 16, 10, '#f1f5f9');
     px(x + 7, y + 28, 12, 4, '#dbeafe');
-    px(x + 9, y + 32, 8, 2, colObj.hex);
+    px(x + 9, y + 32, 8, 2, eyeCol);
     px(x + 2, y + 19, 2, 7, '#e2e8f0');
     px(x + 22, y + 19, 2, 7, '#e2e8f0');
 
     // Crisp pixel "AI" letters on chest tinted to core color
-    const aiText = colObj.id === 'cyan' ? '#2563eb' : colObj.hex;
+    const aiText = colObj.id === 'cyan' ? '#2563eb' : eyeCol;
     px(x + 8, y + 21, 3, 1, aiText);
     px(x + 7, y + 22, 1, 4, aiText);
     px(x + 11, y + 22, 1, 4, aiText);
@@ -410,10 +571,22 @@ window.VibeCode.DeskCanvas = (function () {
     }
 
     // Founder Devoted Soulmate: subtle warm rose-gold aura & tiny floating pixel heart
+    const resOn = !!(Prog && Prog.isResonanceActive && Prog.isResonanceActive());
     if (isDevoted()) {
-      const dGlow = 0.16 + Math.sin(time * 3) * 0.06;
+      const dGlow = (resOn ? 0.28 : 0.16) + Math.sin(time * (resOn ? 7 : 3)) * 0.08;
       ctx.fillStyle = `rgba(244, 114, 182, ${dGlow})`;
       ctx.fillRect(Math.floor(ax - 4), Math.floor(ay - 4), 32, 44);
+      if (resOn) {
+        // 💖 Heart-Sync Resonance Mode: glowing rose-gold energy links to AI Hover-Bot & Code Bot!
+        const bAlpha = 0.65 + Math.sin(time * 9) * 0.25;
+        ctx.fillStyle = `rgba(244, 114, 182, ${bAlpha})`;
+        ctx.fillRect(Math.floor(ax - 24), Math.floor(ay + 20), 22, 3);
+        ctx.fillRect(Math.floor(ax + 26), Math.floor(ay + 20), 18, 3);
+        const spL = ax - 24 + ((Math.floor(time * 48)) % 22);
+        const spR = ax + 26 + ((Math.floor(time * 48)) % 18);
+        px(spL, ay + 20, 3, 3, '#fde047');
+        px(spR, ay + 20, 3, 3, '#fde047');
+      }
       if (!readyUp && !isSev1) {
         const hx = ax + 10;
         const hy = ay - 11 + Math.sin(time * 3.5) * 1.5;
@@ -594,10 +767,15 @@ window.VibeCode.DeskCanvas = (function () {
     px(ax + 19, ay + 19, 3, 10, outfit.dress);
 
     const rt = Prog ? Prog.getRealTimeInfo() : null;
-    if (rt && rt.weather && rt.weather.id === 'rain') {
-      // Cozy warm teacup during rain
-      px(ax, ay + 24, 5, 5, '#f59e0b');
-      px(ax + 2, ay + 21 - (Math.floor(time * 3) % 3), 1, 2, 'rgba(255,255,255,0.65)');
+    if ((rt && rt.weather && rt.weather.id === 'rain') || (ariaIdlePose && isDevoted())) {
+      // Cozy warm teacup during rain or 90s idle thinking pose!
+      px(ax, ay + 24, 5, 5, ariaIdlePose ? '#f472b6' : '#f59e0b');
+      px(ax + 2, ay + 21 - (Math.floor(time * 3) % 3), 1, 2, 'rgba(255,255,255,0.75)');
+      if (ariaIdlePose) {
+        // Gentle golden thinking sparkle beside Aria
+        const spY = ay + 4 + Math.sin(time * 4) * 1.5;
+        px(ax - 3, spY, 2, 2, '#fde047');
+      }
     } else {
       px(ax - 1, ay + 23, 7, 6, '#0f172a');
       px(ax, ay + 24, 5, 4, pulse > 0.1 ? '#3fb950' : outfit.accent);
@@ -607,20 +785,50 @@ window.VibeCode.DeskCanvas = (function () {
     px(ax + 13, ay + 34, 4, 4, '#1e293b');
   }
 
-  // RIGHT ROBOT: Classic Pixel Code Bot with Unlockable 32-Bit Accessories!
+  // RIGHT ROBOT: Code Bot with 5 Evolution Forms (Mk.I -> Mk.V), Accessories & Rocket Squad Mission Launch!
   function drawCodeBot(tier) {
+    const Bots = window.VibeCode.BotsUI;
+    const away = !!(Bots && Bots.isBotOnMission && Bots.isBotOnMission('code'));
+    const launch = Bots && Bots.getLaunchAnim ? Bots.getLaunchAnim('code') : 0;
+    const mk = Bots && Bots.getBotMark ? Bots.getBotMark('code').mk : 1;
     const bx = 266;
-    const by = 40 + Math.sin(time * 3.2) * 3.5 - pulse * 5;
+
+    // Away on Squad Mission: pulsing radar pad
+    if (away && launch <= 0) {
+      const rPulse = 0.35 + Math.sin(time * 5 + 1) * 0.25;
+      px(bx + 3, 66, 20, 3, `rgba(63, 185, 80, ${rPulse})`);
+      px(bx + 8, 60, 10, 6, '#1e293b');
+      px(bx + 11, 56, 4, 4, '#3fb950');
+      px(bx + 12, 52 - (Math.floor(time * 8) % 6), 2, 2, '#facc15');
+      return;
+    }
+
+    const blastOffset = launch > 0 ? Math.pow(1.6 - launch, 2) * 58 : 0;
+    const by = 40 + Math.sin(time * 3.2) * 3.5 - pulse * 5 - blastOffset;
     const acc = (window.VibeCode.State.data.bots && window.VibeCode.State.data.bots.codeAcc) || 'none';
 
+    // Rocket takeoff flames!
+    if (launch > 0) {
+      px(bx + 8, by + 28, 10, 9, '#f97316');
+      px(bx + 10, by + 30, 6, 11, '#fde047');
+    }
+
+    // Mk.V (Lv.30): Glowing Titan shoulder armor + electric Crit arcs
+    if (mk >= 5) {
+      px(bx - 3, by + 4, 4, 12, '#38bdf8');
+      px(bx + 25, by + 4, 4, 12, '#38bdf8');
+      if (pulse > 0.1 || Math.floor(time * 6) % 3 === 0) {
+        px(bx - 5, by + 2, 2, 6, '#fde047');
+        px(bx + 29, by + 2, 2, 6, '#fde047');
+      }
+    }
+
     if (acc === 'wizard') {
-      // Dev Wizard Hat
       px(bx + 1, by - 4, 24, 3, '#6d28d9');
       px(bx + 5, by - 10, 16, 6, '#7c3aed');
       px(bx + 9, by - 14, 8, 4, '#8b5cf6');
       px(bx + 5, by - 5, 16, 2, '#facc15');
     } else if (acc === 'headphones') {
-      // RGB Gaming Headset band
       const rgb = `hsl(${Math.floor((time * 70) % 360)}, 90%, 60%)`;
       px(bx + 3, by - 4, 20, 2, '#1e293b');
       px(bx - 2, by + 3, 3, 10, '#1e293b');
@@ -634,18 +842,33 @@ window.VibeCode.DeskCanvas = (function () {
       px(bx + 18, by - 8, 3, 3, '#facc15');
     }
 
-    px(bx, by, 26, 21, '#e2e8f0');
+    px(bx, by, 26, 21, mk >= 5 ? '#f8fafc' : '#e2e8f0');
     px(bx + 2, by - 2, 22, 2, '#e2e8f0');
     px(bx + 2, by + 21, 22, 2, '#cbd5e1');
     px(bx + 4, by + 3, 18, 11, '#0f172a');
 
+    // Mk.II+ (Lv.5+): Animated twin mechanical typing arms!
+    if (mk >= 2) {
+      const armT = Math.sin(time * 16) * 2;
+      px(bx - 3, by + 13 + armT, 3, 6, '#94a3b8');
+      px(bx + 26, by + 13 - armT, 3, 6, '#94a3b8');
+    }
+
     if (acc === 'shades') {
-      // Cool Pixel Shades
       px(bx + 5, by + 6, 7, 4, '#020617');
       px(bx + 14, by + 6, 7, 4, '#020617');
       px(bx + 12, by + 7, 2, 2, '#facc15');
       px(bx + 6, by + 7, 2, 1, '#38bdf8');
       px(bx + 15, by + 7, 2, 1, '#38bdf8');
+      px(bx + 10, by + 11, 6, 2, '#3fb950');
+    } else if (mk >= 3 && (pulse > 0.1 || (Bots && Bots.isOverdriveActive && Bots.isOverdriveActive()))) {
+      // Mk.III+ Dynamic LED expression (^ ^ hyped face!)
+      px(bx + 7, by + 7, 4, 1, '#fde047');
+      px(bx + 6, by + 8, 1, 2, '#fde047');
+      px(bx + 11, by + 8, 1, 2, '#fde047');
+      px(bx + 15, by + 7, 4, 1, '#fde047');
+      px(bx + 14, by + 8, 1, 2, '#fde047');
+      px(bx + 19, by + 8, 1, 2, '#fde047');
       px(bx + 10, by + 11, 6, 2, '#3fb950');
     } else {
       const eyeCol = pulse > 0.1 ? '#3fb950' : '#38bdf8';
@@ -659,11 +882,70 @@ window.VibeCode.DeskCanvas = (function () {
     px(bx + 15, by + 16, 3, 3, '#94a3b8');
     px(bx + 6, by + 23, 5, 5, '#94a3b8');
     px(bx + 15, by + 23, 5, 5, '#94a3b8');
+
+    // Mk.IV+ (Lv.20+): RGB hover-jet thruster flames under boots!
+    if (mk >= 4) {
+      const jetCol = `hsl(${Math.floor((time * 120) % 360)}, 95%, 62%)`;
+      const jf = 2 + (Math.floor(time * 14) % 3);
+      px(bx + 7, by + 28, 3, jf, jetCol);
+      px(bx + 16, by + 28, 3, jf, jetCol);
+    }
   }
 
+  // ⚡ TRIO OVERDRIVE SYNC BAR & CLICKABLE CANVAS BANNER + CONVERGING BEAMS!
+  function drawTrioOverdriveLayer() {
+    const Bots = window.VibeCode.BotsUI;
+    if (!Bots) return;
+    const b = Bots.ensureBots();
+    const odActive = Bots.isOverdriveActive();
+    const odReady = Bots.isOverdriveReady();
+
+    // Converging Fusion Beams when TRIO OVERDRIVE is firing!
+    if (odActive) {
+      const pHue = Math.floor((time * 140) % 360);
+      ctx.fillStyle = `hsla(${pHue}, 95%, 65%, 0.22)`;
+      ctx.fillRect(178, 16, 124, 62);
+      px(204, 48, 22, 4, '#38bdf8');
+      px(246, 48, 22, 4, '#e879f9');
+      const sp = Math.floor(time * 60) % 20;
+      px(204 + sp, 47, 4, 6, '#fde047');
+      px(266 - sp, 47, 4, 6, '#fde047');
+      const pct = Math.max(0, Math.min(1, (b.overdriveTimer || 0) / 20));
+      px(178, 4, 120, 6, '#0f172a');
+      px(179, 5, Math.floor(118 * pct), 4, `hsl(${pHue}, 95%, 62%)`);
+    } else if (odReady) {
+      const pulseB = Math.sin(time * 8) > 0;
+      px(178, 3, 122, 13, pulseB ? '#facc15' : '#e879f9');
+      px(179, 4, 120, 11, '#0b0e14');
+      ctx.fillStyle = pulseB ? '#fde047' : '#f472b6';
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚡ TRIO OVERDRIVE!', 239, 12);
+    }
+
+    // Crisp 3px Trio Sync bar right along the bottom edge under the Trio (y=99)
+    const syncFrac = odActive ? Math.max(0, (b.overdriveTimer || 0) / 20) : Math.min(1, (b.syncPct || 0) / 100);
+    px(178, 99, 122, 3, '#1e293b');
+    if (syncFrac > 0) {
+      const barCol = odActive ? '#fde047' : (odReady ? '#f472b6' : '#38bdf8');
+      px(178, 99, Math.max(2, Math.floor(122 * syncFrac)), 3, barCol);
+    }
+  }
+
+  let mobileFrameAcc = 0;
+
   function render(dt) {
-    if (!ctx) return;
-    if (window.VibeCode.State.data.deskCollapsed) return;
+    if (!ctx || document.hidden) return;
+    if (window.VibeCode.State.data.deskCollapsed && !document.body.classList.contains('focus-view-active')) return;
+
+    // Skip expensive canvas painting when hidden behind a modal or inactive mobile tab!
+    const modal = document.getElementById('modalOverlay');
+    if (modal && !modal.hidden) return;
+    const isNarrow = window.innerWidth < 960;
+    if (isNarrow && !document.body.classList.contains('focus-view-active')) {
+      const codeTab = document.getElementById('tab-code');
+      if (codeTab && !codeTab.classList.contains('active')) return;
+    }
 
     time += dt;
     pulse = Math.max(0, pulse - dt * 5);
@@ -672,6 +954,78 @@ window.VibeCode.DeskCanvas = (function () {
     if (ariaMoodTimer > 0) {
       ariaMoodTimer = Math.max(0, ariaMoodTimer - dt);
       if (ariaMoodTimer <= 0) ariaMood = 'normal';
+    }
+
+    // Throttle pixel-art redraws to ~24fps on mobile to cut GPU/CPU usage by 60%+
+    if (isNarrow) {
+      mobileFrameAcc += dt;
+      if (mobileFrameAcc < 0.042) return;
+      mobileFrameAcc = 0;
+    }
+
+    // Living Behavior Observer: 90s Idle Cozy Tea Gaze Pose & Resonance floating hearts
+    if (isDevoted()) {
+      idleSec += dt;
+      if (idleSec >= 90 && !ariaIdlePose) {
+        ariaIdlePose = true;
+        const el = document.getElementById('botBubble');
+        if (el) {
+          const en = window.VibeCode.State.data.lang === 'en';
+          const u = window.VibeCode.AriaExtras.getDevotedCallName();
+          el.textContent = en
+            ? `Stuck on an algorithm or daydreaming, ${u}? 💖`
+            : `Đang bí thuật toán hay nghĩ gì mà thẫn thờ thế ${u}? 💖`;
+        }
+      }
+      if (window.VibeCode.Progression && window.VibeCode.Progression.isResonanceActive && window.VibeCode.Progression.isResonanceActive()) {
+        resonanceHeartAcc += dt;
+        if (resonanceHeartAcc >= 0.75) {
+          resonanceHeartAcc = 0;
+          spawnAriaHearts(2);
+        }
+      }
+
+      // 90% Merge PR Sprint Cheer (once per Sprint)
+      const sData = window.VibeCode.State.data;
+      const eco = window.VibeCode.Economy;
+      const pres = window.VibeCode.Prestige;
+      if (eco && pres && eco.getUnlockedStage() >= 4 && cheeredPrSprint !== sData.sprint) {
+        const prPct = pres.getProgressPct();
+        if (prPct >= 90 && prPct < 100) {
+          cheeredPrSprint = sData.sprint;
+          triggerAriaMood('love', 3.5);
+          const en = sData.lang === 'en';
+          const u = window.VibeCode.AriaExtras.getDevotedCallName();
+          const line = en
+            ? `Only 10% left to ship Sprint v${sData.sprint}.0, ${u} — you've got this 💖`
+            : `Còn 10% nữa thôi là ship Sprint v${sData.sprint}.0 rồi ${u} ơi — cố lên 💖`;
+          const el = document.getElementById('botBubble');
+          if (el) el.textContent = line;
+          if (window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', `💖 ${line}`, false);
+        }
+      }
+
+      // Late-Night Care Pulse (23:30 - 04:00, every 12m of active coding -> free -10% Debt & warm tea)
+      const nowD = new Date();
+      const hr = nowD.getHours();
+      const mn = nowD.getMinutes();
+      const isVeryLate = (hr === 23 && mn >= 30) || hr < 4;
+      if (isVeryLate && idleSec < 60) {
+        lateNightCareAcc += dt;
+        if (lateNightCareAcc >= 720) {
+          lateNightCareAcc = 0;
+          if (eco && eco.reduceTechDebt) eco.reduceTechDebt(10);
+          triggerAriaMood('love', 4);
+          const en = sData.lang === 'en';
+          const u = window.VibeCode.AriaExtras.getDevotedCallName();
+          const el = document.getElementById('botBubble');
+          if (el) {
+            el.textContent = en
+              ? `It's late ${u} — brewed warm tea (-10% Debt), please rest soon 🌙💖`
+              : `Khuya rồi đó ${u}, em pha trà ấm dọn -10% Debt rồi — nhớ ngủ sớm nha 🌙💖`;
+          }
+        }
+      }
     }
 
     const rank = window.VibeCode.Economy.getCurrentRank();
@@ -711,6 +1065,8 @@ window.VibeCode.DeskCanvas = (function () {
       }
     }
 
+    drawTrioOverdriveLayer();
+
     quoteTimer += dt;
     if (quoteTimer >= 9) {
       quoteTimer = 0;
@@ -722,7 +1078,9 @@ window.VibeCode.DeskCanvas = (function () {
           el.textContent = window.VibeCode.State.data.lang === 'en'
             ? `⚡ Click ${aName} to Ascend!`
             : `⚡ Bấm ${aName} để Chuyển Cấp!`;
-        } else if (isDevoted() && Math.random() < 0.5) {
+        } else if (Math.random() < 0.38) {
+          playTrioBanter(el);
+        } else if (isDevoted() && Math.random() < 0.55) {
           el.textContent = window.VibeCode.AriaExtras.getDevotedBubbleQuote();
         } else {
           el.textContent = pickBotQuote();

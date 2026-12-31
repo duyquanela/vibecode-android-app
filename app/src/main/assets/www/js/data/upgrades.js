@@ -143,25 +143,25 @@ window.VibeCode.Data = (function () {
       flavorEn: 'Code is both working and broken until observed.'
     },
     {
-      id: 'ai_overseer', icon: '🧠', baseCost: 5e9, growth: 1.18, rate: 1.2e7,
+      id: 'ai_overseer', icon: '🧠', baseCost: 6.5e9, growth: 1.18, rate: 5.8e7,
       nameVi: 'Quantum AI Overseer', nameEn: 'Quantum AI Overseer',
       flavorVi: 'AI giám sát toàn bộ đội ngũ AI cấp dưới.',
       flavorEn: 'An AI that manages an army of sub-AIs.'
     },
     {
-      id: 'hyperspace_mf', icon: '🛸', baseCost: 1.18e10, growth: 1.19, rate: 1.82e7,
+      id: 'hyperspace_mf', icon: '🛸', baseCost: 5.5e10, growth: 1.19, rate: 4.5e8,
       nameVi: 'Hyperspace Mainframe', nameEn: 'Hyperspace Mainframe',
       flavorVi: 'Siêu máy chủ tính toán xuyên không gian.',
       flavorEn: 'Mainframe computing folded through hyperspace.'
     },
     {
-      id: 'omega_compiler', icon: '🌌', baseCost: 2.46e10, growth: 1.20, rate: 3.63e7,
+      id: 'omega_compiler', icon: '🌌', baseCost: 4.8e11, growth: 1.20, rate: 3.6e9,
       nameVi: 'Omega Reality Compiler', nameEn: 'Omega Reality Compiler',
       flavorVi: 'Biên dịch lại cả quy luật vật lý thành JSON.',
       flavorEn: 'Recompiles the laws of physics into clean JSON.'
     },
     {
-      id: 'eternity_core', icon: '💎', baseCost: 4.93e10, growth: 1.20, rate: 7.27e7,
+      id: 'eternity_core', icon: '💎', baseCost: 4.5e12, growth: 1.20, rate: 3.0e10,
       nameVi: 'Eternity Logic Core', nameEn: 'Eternity Logic Core',
       flavorVi: 'Lõi logic vĩnh cửu — 0 errors, ∞ throughput.',
       flavorEn: 'Eternal logic core — 0 errors, infinite throughput.'
@@ -209,8 +209,8 @@ window.VibeCode.Data = (function () {
     {
       id: 'offline_prod', icon: '🌙', baseCost: 2, growth: 2.0, maxLv: 10,
       nameVi: 'OFFLINE PRODUCTIVITY', nameEn: 'OFFLINE PRODUCTIVITY',
-      descVi: '+2 giờ giới hạn Offline & +10% hiệu suất Offline mỗi cấp',
-      descEn: '+2h Offline cap & +10% Offline efficiency per level'
+      descVi: '+4 giờ giới hạn Offline (tối đa 48h) & +7.5% hiệu suất Offline mỗi cấp',
+      descEn: '+4h Offline cap (max 48h) & +7.5% Offline efficiency per level'
     },
     {
       id: 'crit_compiler', icon: '💥', baseCost: 3, growth: 2.2, maxLv: 10,

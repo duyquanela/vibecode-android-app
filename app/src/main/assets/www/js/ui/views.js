@@ -35,6 +35,9 @@ window.VibeCode.Views = (function () {
     document.getElementById('modalOverlay').hidden = true;
   }
 
+  let lastBugCounterSig = '';
+  let lastShopAffCheckAt = 0;
+
   function updateHudOnly() {
     const s = S();
     const bn = BN();
@@ -67,28 +70,37 @@ window.VibeCode.Views = (function () {
     document.getElementById('hudSysLine').textContent =
       `[SYS]: Mult +${presPct}% • Crit ${critPct}% • 🔥 ${s.streak} • ${pathName} • Taps: ${bn.formatInt(s.stats.taps)}`;
 
-    document.getElementById('bugCounter').innerHTML =
-      `🐛 <span>${T('bugsFixed')}</span>: ${s.stats.bugsFixed}`;
+    const autoFixOn = (s.level || 1) >= 20 && s.assistant && s.assistant.autoFixBug;
+    const bugSig = `${lang}|${s.stats.bugsFixed}|${autoFixOn ? 1 : 0}`;
+    if (bugSig !== lastBugCounterSig) {
+      lastBugCounterSig = bugSig;
+      document.getElementById('bugCounter').innerHTML =
+        `🐛 <span>${T('bugsFixed')}</span>: ${s.stats.bugsFixed}${autoFixOn ? `<span class="logs-auto-badge">🤖 Auto</span>` : ''}`;
+    }
 
-    const shopDot = document.getElementById('shopDot');
-    if (shopDot) {
-      const hasNew = eco.hasNewAffordableShopItem ? eco.hasNewAffordableShopItem() : eco.hasAffordableShopItem();
-      shopDot.hidden = activeTab === 'shop' || !hasNew;
-    }
-    if (eco.getShopCategoryAffordability) {
-      const cat = eco.getShopCategoryAffordability();
-      const dTap = document.getElementById('subDotTap');
-      const dAuto = document.getElementById('subDotAuto');
-      const dVibe = document.getElementById('subDotVibe');
-      const dBoost = document.getElementById('subDotBoosts');
-      if (dTap) dTap.hidden = !cat.tap;
-      if (dAuto) dAuto.hidden = !cat.auto;
-      if (dVibe) dVibe.hidden = !cat.vibe;
-      if (dBoost) dBoost.hidden = !cat.boosts;
-    }
-    const mergeDot = document.getElementById('mergeDot');
-    if (mergeDot) {
-      mergeDot.hidden = activeTab === 'merge' || !(eco.getUnlockedStage() >= 4 && (Pres().canMerge() || eco.getActiveMilestone().ready));
+    const nowMs = Date.now();
+    if (nowMs - lastShopAffCheckAt >= 400) {
+      lastShopAffCheckAt = nowMs;
+      const shopDot = document.getElementById('shopDot');
+      if (shopDot) {
+        const hasNew = eco.hasNewAffordableShopItem ? eco.hasNewAffordableShopItem() : eco.hasAffordableShopItem();
+        shopDot.hidden = activeTab === 'shop' || !hasNew;
+      }
+      if (eco.getShopCategoryAffordability) {
+        const cat = eco.getShopCategoryAffordability();
+        const dTap = document.getElementById('subDotTap');
+        const dAuto = document.getElementById('subDotAuto');
+        const dVibe = document.getElementById('subDotVibe');
+        const dBoost = document.getElementById('subDotBoosts');
+        if (dTap) dTap.hidden = !cat.tap;
+        if (dAuto) dAuto.hidden = !cat.auto;
+        if (dVibe) dVibe.hidden = !cat.vibe;
+        if (dBoost) dBoost.hidden = !cat.boosts;
+      }
+      const mergeDot = document.getElementById('mergeDot');
+      if (mergeDot) {
+        mergeDot.hidden = activeTab === 'merge' || !(eco.getUnlockedStage() >= 4 && (Pres().canMerge() || eco.getActiveMilestone().ready));
+      }
     }
 
     renderQuickSkillBar();
@@ -115,6 +127,60 @@ window.VibeCode.Views = (function () {
 
       if (window.VibeCode.AssistantUI) window.VibeCode.AssistantUI.updateHeaderLabels();
     }
+
+    updateLiveTabPing();
+  }
+
+  // Live Tab Title & Favicon Ping for hands-off background play (yields to Pomodoro timer)
+  let lastPingSig = '';
+  const pingIconCache = {};
+  function getPingFavicon(dotColor) {
+    if (!dotColor) return './assets/icon-192.png';
+    if (pingIconCache[dotColor]) return pingIconCache[dotColor];
+    const c = document.createElement('canvas');
+    c.width = 32; c.height = 32;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0b0e14';
+    ctx.fillRect(0, 0, 32, 32);
+    ctx.strokeStyle = '#58a6ff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(2, 2, 28, 28);
+    ctx.fillStyle = '#e6edf3';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('</>', 15, 21);
+    ctx.fillStyle = dotColor;
+    ctx.beginPath();
+    ctx.arc(25, 7, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0b0e14';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    pingIconCache[dotColor] = c.toDataURL('image/png');
+    return pingIconCache[dotColor];
+  }
+
+  function updateLiveTabPing() {
+    const pomoActive = !!(window.VibeCode.PomodoroUI
+      && ((window.VibeCode.PomodoroUI.isFocusActive && window.VibeCode.PomodoroUI.isFocusActive())
+        || (window.VibeCode.PomodoroUI.isBreakActive && window.VibeCode.PomodoroUI.isBreakActive())));
+    const isSev1 = !!(window.VibeCode.EventsUI && window.VibeCode.EventsUI.isSev1Active && window.VibeCode.EventsUI.isSev1Active());
+    const canAsc = !!(window.VibeCode.Progression && window.VibeCode.Progression.canAscend && window.VibeCode.Progression.canAscend());
+    const canPr = Eco().getUnlockedStage() >= 4 && Pres().canMerge();
+
+    let title = 'VibeCode Empire — Coding Idle Tycoon';
+    let dot = '';
+    if (isSev1) { title = '🚨 Incident! — VibeCode'; dot = '#f85149'; }
+    else if (canAsc) { title = `⚡ UP! Lv.${S().level || 1} — VibeCode`; dot = '#facc15'; }
+    else if (canPr) { title = '⑂ PR Ready! — VibeCode'; dot = '#3fb950'; }
+
+    const sig = `${pomoActive ? 'P' : 'N'}|${title}|${dot}`;
+    if (sig === lastPingSig) return;
+    lastPingSig = sig;
+
+    if (!pomoActive) document.title = title;
+    const link = document.querySelector('link[rel="icon"]');
+    if (link) link.href = getPingFavicon(dot);
   }
 
   // P1-1: Quick-Cast Active Skill Bar on Main HUD (1-tap Coffee / Auto x2 / Tap x3 / Refactor)
@@ -143,24 +209,55 @@ window.VibeCode.Views = (function () {
     const canAuto = autoAct <= 0 && (autoInv > 0 || s.commits >= 10);
     const canTap = tapAct <= 0 && (tapInv > 0 || s.commits >= 10);
 
-    bar.innerHTML = `
-      <button class="quick-skill-btn ${cofAct > 0 ? 'active-buff' : (cofCd <= 0 ? 'ready-pulse' : '')}" data-qskill="coffee" ${cofCd > 0 && cofAct <= 0 ? 'disabled' : ''}>
-        <span>☕ ${en ? 'Coffee' : 'Cà Phê'}</span>
-        <small>${cofAct > 0 ? `x${a.coffeeBuffMult || 2} ${bn.formatTime(cofAct)}` : (cofCd > 0 ? `${cofCd}s` : (en ? 'Ready' : 'Sẵn sàng'))}</small>
-      </button>
-      <button class="quick-skill-btn ${autoAct > 0 ? 'active-buff' : ''}" data-qskill="auto_boost" ${autoAct > 0 || !canAuto ? 'disabled' : ''}>
-        <span>⚡ Auto x2</span>
-        <small>${autoAct > 0 ? bn.formatTime(autoAct) : (autoInv > 0 ? `Bag ×${autoInv}` : '10₡')}</small>
-      </button>
-      <button class="quick-skill-btn ${tapAct > 0 ? 'active-buff' : ''}" data-qskill="tap_boost" ${tapAct > 0 || !canTap ? 'disabled' : ''}>
-        <span>👆 Tap x3</span>
-        <small>${tapAct > 0 ? bn.formatTime(tapAct) : (tapInv > 0 ? `Bag ×${tapInv}` : '10₡')}</small>
-      </button>
-      <button class="quick-skill-btn ${cleanAct > 0 ? 'active-buff' : (debtPct >= 40 && refCd <= 0 ? 'ready-pulse' : '')}" data-qskill="refactor" ${refCd > 0 ? 'disabled' : ''}>
-        <span>🧹 Refactor</span>
-        <small>${cleanAct > 0 ? `+20% ${bn.formatTime(cleanAct)}` : (refCd > 0 ? `${refCd}s` : `Debt ${debtPct}%`)}</small>
-      </button>
-    `;
+    // Build Quick Skill buttons ONCE and mutate in-place so mobile taps never get swallowed mid-touch!
+    if (!bar.querySelector('[data-qskill="coffee"]')) {
+      bar.innerHTML = `
+        <button type="button" class="quick-skill-btn" data-qskill="coffee"><span></span><small></small></button>
+        <button type="button" class="quick-skill-btn" data-qskill="auto_boost"><span></span><small></small></button>
+        <button type="button" class="quick-skill-btn" data-qskill="tap_boost"><span></span><small></small></button>
+        <button type="button" class="quick-skill-btn" data-qskill="refactor"><span></span><small></small></button>
+      `;
+    }
+    const defs = [
+      {
+        key: 'coffee',
+        cls: `quick-skill-btn ${cofAct > 0 ? 'active-buff' : (cofCd <= 0 ? 'ready-pulse' : '')}`,
+        dis: cofCd > 0 && cofAct <= 0,
+        lbl: `☕ ${en ? 'Coffee' : 'Cà Phê'}`,
+        sub: cofAct > 0 ? `x${a.coffeeBuffMult || 2} ${bn.formatTime(cofAct)}` : (cofCd > 0 ? `${cofCd}s` : (en ? 'Ready' : 'Sẵn sàng'))
+      },
+      {
+        key: 'auto_boost',
+        cls: `quick-skill-btn ${autoAct > 0 ? 'active-buff' : ''}`,
+        dis: autoAct > 0 || !canAuto,
+        lbl: '⚡ Auto x2',
+        sub: autoAct > 0 ? bn.formatTime(autoAct) : (autoInv > 0 ? `Bag ×${autoInv}` : '10₡')
+      },
+      {
+        key: 'tap_boost',
+        cls: `quick-skill-btn ${tapAct > 0 ? 'active-buff' : ''}`,
+        dis: tapAct > 0 || !canTap,
+        lbl: '👆 Tap x3',
+        sub: tapAct > 0 ? bn.formatTime(tapAct) : (tapInv > 0 ? `Bag ×${tapInv}` : '10₡')
+      },
+      {
+        key: 'refactor',
+        cls: `quick-skill-btn ${cleanAct > 0 ? 'active-buff' : (debtPct >= 40 && refCd <= 0 ? 'ready-pulse' : '')}`,
+        dis: refCd > 0,
+        lbl: '🧹 Refactor',
+        sub: cleanAct > 0 ? `+20% ${bn.formatTime(cleanAct)}` : (refCd > 0 ? `${refCd}s` : `Debt ${debtPct}%`)
+      }
+    ];
+    defs.forEach(d => {
+      const btn = bar.querySelector(`[data-qskill="${d.key}"]`);
+      if (!btn) return;
+      if (btn.className !== d.cls) btn.className = d.cls;
+      if (btn.disabled !== d.dis) btn.disabled = d.dis;
+      const sp = btn.firstElementChild;
+      const sm = btn.lastElementChild;
+      if (sp && sp.textContent !== d.lbl) sp.textContent = d.lbl;
+      if (sm && sm.textContent !== d.sub) sm.textContent = d.sub;
+    });
   }
 
   // P1-5: FTUE Starter Contract Strip (5 guided early steps, auto-hides when all 5 claimed)
@@ -173,7 +270,7 @@ window.VibeCode.Views = (function () {
       { id: 0, ok: (s.stats.taps || 0) >= 10, vi: 'B1/5: Gõ 10 nhịp WRITE_CODE()', en: '1/5: Tap WRITE_CODE() 10 times', rewVi: '+150 Lines', rewEn: '+150 Lines', grant: () => Eco().addLines(150) },
       { id: 1, ok: totalUpg >= 1, vi: 'B2/5: Mua 1 nâng cấp đầu tiên trong Shop', en: '2/5: Buy your 1st Shop upgrade', rewVi: '+5₡ Commits', rewEn: '+5₡ Commits', grant: () => { s.commits += 5; } },
       { id: 2, ok: (s.stats.bugsFixed || 0) >= 1, vi: 'B3/5: Chạm diệt 1 Bug đỏ trên System Logs', en: '3/5: Squash 1 red Bug on Logs', rewVi: '+8₡ Commits', rewEn: '+8₡ Commits', grant: () => { s.commits += 8; } },
-      { id: 3, ok: ariaUsed, vi: 'B4/5: Mở Aria & Xoa đầu hoặc Pha Cà Phê', en: '4/5: Open Aria & Pat Head or Brew Coffee', rewVi: '+10₡ Commits', rewEn: '+10₡ Commits', grant: () => { s.commits += 10; } },
+      { id: 3, ok: ariaUsed, vi: 'B4/5: Mở Aria & Pha Cà Phê tiếp sức', en: '4/5: Open Aria & Brew Coffee', rewVi: '+10₡ Commits', rewEn: '+10₡ Commits', grant: () => { s.commits += 10; } },
       { id: 4, ok: (s.backlogShipped || 0) >= 1 || s.mergesCount >= 1 || (s.stats.reviewsPassed || 0) >= 1, vi: 'B5/5: Ship 1 Ticket Backlog (hoặc Review PR / Merge)', en: '5/5: Ship 1 Backlog Ticket (or Review PR / Merge)', rewVi: '+2🪙 Tech Coins', rewEn: '+2🪙 Tech Coins', grant: () => { s.coins += 2; } }
     ];
   }
@@ -301,16 +398,16 @@ window.VibeCode.Views = (function () {
           const cost = eco.getVibeCost(t);
           const canBuy = s.lines >= cost;
           return `
-            <div class="vibe-row">
+            <div class="vibe-row" data-vibe-row="${t.id}">
               <div class="vibe-info">
                 <div><span class="vibe-t" style="color:${p.color}">T${t.tier}</span> <strong>${t.name}</strong></div>
                 <div class="vibe-meta">
                   <span data-vibe-cnt="${t.id}">${bn.format(total)} (${bought})</span> • +${t.output} ${t.unit}
                 </div>
               </div>
-              <button class="buy-btn" data-vibe-buy="${t.id}" ${canBuy ? '' : 'disabled'}>
-                ${bn.format(cost)}
-                <small>+1</small>
+              <button type="button" class="buy-btn" data-vibe-buy="${t.id}" ${canBuy ? '' : 'disabled'}>
+                <span class="buy-cost">${bn.format(cost)}</span>
+                <small class="buy-cnt">+1</small>
               </button>
             </div>
           `;
@@ -338,12 +435,18 @@ window.VibeCode.Views = (function () {
       const plan = eco.resolveBuyQuantity(u, lv);
       const name = s.lang === 'vi' ? u.nameVi : u.nameEn;
       const flavor = s.lang === 'vi' ? u.flavorVi : u.flavorEn;
-      const eff = shopSub === 'tap'
-        ? (s.lang === 'vi' ? u.effectVi : u.effectEn)
-        : `+${bn.format(u.rate)}/s (${s.lang === 'vi' ? 'Tổng' : 'Total'}: +${bn.format(u.rate * lv)}/s)`;
+      let eff = '';
+      if (shopSub === 'tap') {
+        eff = s.lang === 'vi' ? u.effectVi : u.effectEn;
+      } else {
+        const mMult = eco.getAutoMilestoneMult ? eco.getAutoMilestoneMult(lv) : 1;
+        const nextMs = (Math.floor(lv / 25) + 1) * 25;
+        const msTag = mMult > 1 ? ` • 🔥×${mMult}` : '';
+        eff = `+${bn.format(u.rate * mMult)}/s (${s.lang === 'vi' ? 'Tổng' : 'Total'}: +${bn.format(u.rate * lv * mMult)}/s${msTag} • ×2@v${nextMs})`;
+      }
 
       return `
-        <div class="upg-card">
+        <div class="upg-card" data-upg-card="${shopSub}:${u.id}">
           <div class="upg-ico">${u.icon}</div>
           <div class="upg-body">
             <div class="upg-title-row">
@@ -353,9 +456,9 @@ window.VibeCode.Views = (function () {
             <div class="upg-eff">${eff}</div>
             <div class="upg-flavor">${flavor}</div>
           </div>
-          <button class="buy-btn" data-buy-cat="${shopSub}" data-buy-id="${u.id}" ${plan.canAfford ? '' : 'disabled'}>
-            ${bn.format(plan.cost)}
-            <small>+${plan.count}</small>
+          <button type="button" class="buy-btn" data-buy-cat="${shopSub}" data-buy-id="${u.id}" ${plan.canAfford ? '' : 'disabled'}>
+            <span class="buy-cost">${bn.format(plan.cost)}</span>
+            <small class="buy-cnt">+${plan.count}</small>
           </button>
         </div>
       `;
@@ -454,16 +557,16 @@ window.VibeCode.Views = (function () {
         </div>
         <div>• <strong>+${pending} 🪙 Tech Coins</strong> (${en ? 'permanent' : 'vĩnh viễn'})</div>
         <div>• ${en ? 'Ship Product' : 'Ra mắt Sản phẩm'}: <strong>${product.icon} ${en ? product.nameEn : product.nameVi}</strong> (+${bn.format(product.usersBase)} users, +15% Global)</div>
-        <div>• Sprint <strong>v${s.sprint}.0 → v${s.sprint + 1}.0</strong> (+35% Prestige Mult)</div>
+        <div>• Sprint <strong>v${s.sprint}.0 → v${s.sprint + 1}.0</strong> (×1.45 ${en ? 'Prestige Mult' : 'Hệ Số Prestige vĩnh viễn'})</div>
         ${(s.mergesCount || 0) === 0 ? `<div style="color:var(--accent)">• 🔓 ${en ? 'Unlocks <strong>♾️ VibeSys (Infra Scaling)</strong> in Shop!' : 'Mở khóa <strong>♾️ VibeSys (Hạ Tầng Đệ Quy)</strong> trong Shop!'}</div>` : ''}
       </div>
 
       <div class="aria-box" style="font-size:11px">
         <div style="color:var(--yellow);font-weight:700;margin-bottom:3px">
-          🔄 ${en ? 'Resets:' : 'Sẽ Reset:'} <span style="color:var(--text-dim);font-weight:400">${en ? 'Lines, Tap/Auto Shop, VibeSystems, Tech Debt' : 'Lines, Nâng cấp Tap/Auto, VibeSystems, Tech Debt'}</span>
+          🔄 ${en ? 'Resets:' : 'Sẽ Reset:'} <span style="color:var(--text-dim);font-weight:400">${en ? 'Lines, Tap/Auto Shop, VibeSystems, Tech Debt, Ascension Perk' : 'Lines, Nâng cấp Tap/Auto, VibeSystems, Tech Debt, Thẻ Chiến Thuật'}</span>
         </div>
         <div style="color:var(--accent);font-weight:700">
-          🛡️ ${en ? 'Kept:' : 'Giữ nguyên:'} <span style="color:var(--text-dim);font-weight:400">${en ? 'Level/Ascension, Tech Coins, Tech Stack, Commits, Bots, Learn/Certs, Products, Roadmap' : 'Level/Chuyển Cấp, Tech Coins, Tech Stack, Commits, Bots, Learn/Chứng Chỉ, Sản phẩm, Roadmap'}</span>
+          🛡️ ${en ? 'Kept:' : 'Giữ nguyên:'} <span style="color:var(--text-dim);font-weight:400">${en ? 'Level/Ascension, Aria Auto-Pilot, Tech Coins, Tech Stack, Commits, Bots, Learn/Certs, Products, Roadmap' : 'Level/Chuyển Cấp, Auto-Pilot của Aria, Tech Coins, Tech Stack, Commits, Bots, Learn/Chứng Chỉ, Sản phẩm, Roadmap'}</span>
         </div>
       </div>
 
@@ -501,6 +604,7 @@ window.VibeCode.Views = (function () {
 
     document.getElementById('btnCancelMerge').addEventListener('click', closeModal);
     document.getElementById('btnConfirmMerge').addEventListener('click', () => {
+      const prevDebt = s.techDebt || 0;
       const res = pres.executeMerge(pickedContract);
       if (res) {
         closeModal();
@@ -518,7 +622,16 @@ window.VibeCode.Views = (function () {
           if (window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', line, false);
           showToast(line, true);
         } else {
-          showToast(`🚀 ${T('prMerged')} +${res.coinsGained} 🪙${res.newSprint === 2 ? ' • 🔓 VibeSys Unlocked!' : ''}`, true);
+          const pm = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getSprintPostMortem)
+            ? window.VibeCode.AriaExtras.getSprintPostMortem(prevDebt) : '';
+          if (pm && window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', pm, false);
+          if (window.VibeCode.AriaExtras) {
+            const pVi = res.product ? res.product.nameVi : `Sprint v${res.newSprint - 1}.0`;
+            const pEn = res.product ? res.product.nameEn : `Sprint v${res.newSprint - 1}.0`;
+            window.VibeCode.AriaExtras.addMemory('⑂', `Merge PR & ra mắt ${pVi}!`, `Merged PR & shipped ${pEn}!`);
+            window.VibeCode.Storage.save();
+          }
+          showToast(pm || `🚀 ${T('prMerged')} +${res.coinsGained} 🪙${res.newSprint === 2 ? ' • 🔓 VibeSys Unlocked!' : ''}`, true);
         }
         applyProgressiveVisibility();
         renderAll();
@@ -595,7 +708,7 @@ window.VibeCode.Views = (function () {
       ['REAL TYPING / RUNS', `${s.stats.bestWpm || 0} WPM • ${s.stats.filesRun || 0} Runs`],
       ['POMODORO FOCUS', `${s.stats.pomodoroDone || 0} Sessions (${s.stats.focusMinutes || 0}m)`],
       ['LESSONS & CERTS', `${lessonCount}/25 Lessons • ${certCount}/5 Certs`],
-      ['BUGS SQUASHED / TIME', `${bn.formatInt(s.stats.bugsFixed)} Bugs • ${bn.formatTime(s.stats.playSeconds)}`]
+      ['BUGS SQUASHED / RUSH', `${bn.formatInt(s.stats.bugsFixed)} Bugs • 🔥 ${s.stats.bestBugRush || 0} Rush`]
     ];
 
     stats.forEach(([lbl, val], idx) => {
@@ -639,6 +752,13 @@ window.VibeCode.Views = (function () {
       ctx.fillStyle = '#f472b6';
       ctx.font = 'bold 14px monospace';
       ctx.fillText(`💖 Co-built with ${aName}`, 844, 492);
+      ctx.textAlign = 'left';
+    } else if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isPartnerMode && window.VibeCode.AriaExtras.isPartnerMode()) {
+      const aName = (s.assistant && s.assistant.name) || 'Aria';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 14px monospace';
+      ctx.fillText(`🤝 Co-founded with ${aName}`, 844, 492);
       ctx.textAlign = 'left';
     }
 
@@ -754,6 +874,12 @@ window.VibeCode.Views = (function () {
       { id: 'vibecode-coral', label: 'VibeCode Coral' },
       { id: 'matrix-green', label: 'Matrix Green' }
     ];
+    const keyProfiles = [
+      { id: 'thocky', label: '🔴 Thocky' },
+      { id: 'tactile', label: '🟤 Tactile' },
+      { id: 'clicky', label: '🔵 Clicky' }
+    ];
+    const curKeyProf = s.keyProfile || 'tactile';
 
     const pwaTip = en
       ? 'Install VibeCode Empire to your Home Screen for full-screen gameplay, App Icon, and 100% Offline support!'
@@ -770,6 +896,11 @@ window.VibeCode.Views = (function () {
         <div class="theme-grid theme-grid-compact">
           ${themes.map(th => `
             <button class="theme-btn ${s.theme === th.id ? 'active' : ''}" data-theme-pick="${th.id}">${th.label}</button>
+          `).join('')}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px" title="${en ? 'Mechanical Keyboard Switch Sound' : 'Chất âm bàn phím cơ'}">
+          ${keyProfiles.map(kp => `
+            <button class="theme-btn ${curKeyProf === kp.id ? 'active' : ''}" data-key-prof="${kp.id}">${kp.label}</button>
           `).join('')}
         </div>
       </div>
@@ -844,7 +975,7 @@ window.VibeCode.Views = (function () {
           <div class="stat-cell"><span>${en ? 'Learn Bonus' : 'Kiến thức'}</span><strong>+${lessonCount * 3}% (${lessonCount}/25)</strong></div>
           <div class="stat-cell"><span>${en ? 'Bugs / PR / SEV-1' : 'Bug / PR / SEV-1'}</span><strong>${bn.formatInt(s.stats.bugsFixed)} / ${s.stats.reviewsPassed || 0} / ${s.stats.sev1Saved || 0}</strong></div>
           <div class="stat-cell"><span>${en ? 'PR Merged / WPM' : 'Merge / WPM'}</span><strong>${s.mergesCount} / ${s.stats.bestWpm || 0} WPM</strong></div>
-          <div class="stat-cell"><span>${en ? 'Files Run' : 'Chạy File'}</span><strong>${s.stats.filesRun || 0}</strong></div>
+          <div class="stat-cell"><span>${en ? 'Files Run / Rush PB' : 'Chạy File / Rush PB'}</span><strong>${s.stats.filesRun || 0} / 🔥 ${s.stats.bestBugRush || 0}</strong></div>
           <div class="stat-cell"><span>${en ? 'Pomodoro Focus' : 'Pomodoro'}</span><strong>${s.stats.pomodoroDone || 0} (${s.stats.focusMinutes || 0}m)</strong></div>
         </div>
         ${(() => {
@@ -917,6 +1048,25 @@ window.VibeCode.Views = (function () {
           <button class="btn-sec" id="btnImportSave">Import Base64</button>
           <button class="btn-danger" id="btnResetGame">Reset Game</button>
         </div>
+        <details style="margin-top:8px;border-top:1px dashed var(--border);padding-top:6px">
+          <summary style="font-size:10.5px;color:var(--text-dim);cursor:pointer;font-weight:700">
+            🛠️ ${en ? 'Developer / Advanced (BYOK AI & Voice)' : 'Nâng Cao / Dev Options (API Key AI & Giọng Đọc)'}
+          </summary>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+            <button id="btnMoreByokAi" class="ai-link-subtle" style="margin-top:0">
+              <span>🔑 ${en ? 'Personal AI API Key (Gemini / OpenAI)' : 'Kết nối API Key AI cá nhân (Gemini / OpenAI)'}</span>
+              <span class="ai-status-pill ${window.VibeCode.AIBridge && window.VibeCode.AIBridge.isConnected() ? 'on' : ''}">
+                ${window.VibeCode.AIBridge && window.VibeCode.AIBridge.isConnected() ? `● ${window.VibeCode.AIBridge.getConfig().provider.toUpperCase()}` : '○ Offline'}
+              </span>
+            </button>
+            <button id="btnMoreToggleVoice" class="ai-link-subtle" style="margin-top:0">
+              <span>🔊 ${en ? 'Advisor Voice (TTS & Mic Controls)' : 'Giọng đọc Cố Vấn (TTS & Nút Micro)'}</span>
+              <span class="ai-status-pill ${s.assistant && s.assistant.voiceReply ? 'on' : ''}">
+                ${s.assistant && s.assistant.voiceReply ? '● ON' : '○ OFF'}
+              </span>
+            </button>
+          </div>
+        </details>
       </div>
     `;
 
@@ -928,6 +1078,29 @@ window.VibeCode.Views = (function () {
         showToast(en ? `👤 Saved name: ${v}` : `👤 Đã lưu tên: ${v}`);
       }
     });
+
+    const btnMoreByok = el.querySelector('#btnMoreByokAi');
+    if (btnMoreByok) {
+      btnMoreByok.addEventListener('click', () => {
+        if (window.VibeCode.AssistantUI && window.VibeCode.AssistantUI.openAiAccountModal) {
+          window.VibeCode.AssistantUI.openAiAccountModal();
+        }
+      });
+    }
+
+    const btnMoreVoice = el.querySelector('#btnMoreToggleVoice');
+    if (btnMoreVoice) {
+      btnMoreVoice.addEventListener('click', () => {
+        if (!s.assistant) return;
+        s.assistant.voiceReply = !s.assistant.voiceReply;
+        window.VibeCode.Storage.save();
+        if (window.VibeCode.AssistantUI) window.VibeCode.AssistantUI.syncLanguageUi();
+        renderMore();
+        showToast(s.assistant.voiceReply
+          ? (en ? '🔊 Advisor Voice & Mic: ON' : '🔊 Đã bật Giọng đọc & Micro Cố Vấn')
+          : (en ? '🔇 Advisor Voice & Mic: OFF' : '🔇 Đã tắt Giọng đọc & Micro Cố Vấn'));
+      });
+    }
 
     el.querySelector('#btnEmpireCard').addEventListener('click', openEmpireCardModal);
 
@@ -968,13 +1141,33 @@ window.VibeCode.Views = (function () {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(code).catch(() => {});
       }
-      openModal(en ? '🔒 Export Compact Save (VC2)' : '🔒 Xuất Mã Save Gọn & Bảo Mật (VC2)', `
+      const shareBase = (location.protocol === 'http:' || location.protocol === 'https:')
+        ? `${location.origin}${location.pathname}`
+        : 'https://vibecode-idle-tycoon.pages.dev/';
+      const transferUrl = `${shareBase}#save=${encodeURIComponent(code)}`;
+
+      openModal(en ? '🔒 Export Compact Save (VC2)' : '🔒 Xuất Mã Save & Link Chuyển Máy (VC2)', `
         <p>${T('saveExported')}</p>
         <div style="font-size:10.5px;color:var(--green);font-weight:700">
           🛡️ ${en ? `Compressed + Salted + Tamper-Proof • ${code.length} chars (API Key excluded)` : `Đã nén Deflate + Mã hóa Salt + Chống sửa gian lận • ${code.length} ký tự (Không chứa API Key)`}
         </div>
+        <button id="btnCopyTransferLink" class="merge-btn" style="padding:9px;font-size:12px">
+          🔗 ${en ? 'Copy 1-Tap Transfer Link (Phone ↔ PC)' : 'Copy Link Chuyển Máy 1 Chạm (Điện Thoại ↔ PC)'}
+        </button>
         <textarea class="modal-textarea" readonly>${code}</textarea>
       `);
+      const copyLinkBtn = document.getElementById('btnCopyTransferLink');
+      if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', () => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(transferUrl).then(() => {
+              showToast(en ? '🔗 Transfer link copied! Open it on your other device.' : '🔗 Đã copy Link chuyển máy! Gửi sang máy kia bấm mở là nạp ngay.');
+            }).catch(() => {
+              showToast(en ? '⚠️ Copy blocked — copy the VC2 text below.' : '⚠️ Không copy tự động được — bạn copy mã VC2 bên dưới nhé.');
+            });
+          }
+        });
+      }
     });
 
     el.querySelector('#btnImportSave').addEventListener('click', () => {
@@ -1034,6 +1227,7 @@ window.VibeCode.Views = (function () {
 
   function switchTab(tabId) {
     activeTab = tabId;
+    lastShopAffCheckAt = 0;
     document.querySelectorAll('.tab-panel').forEach(p => {
       p.classList.toggle('active', p.id === `tab-${tabId}`);
     });
@@ -1062,8 +1256,9 @@ window.VibeCode.Views = (function () {
     const eco = Eco();
     const d = window.VibeCode.Data;
 
-    // Backlog live progress
-    const strip = document.getElementById('backlogStrip');
+    // Backlog live progress (skip when Code panel is hidden on mobile)
+    const codeVisible = activeTab === 'code' || window.innerWidth >= 960;
+    const strip = codeVisible ? document.getElementById('backlogStrip') : null;
     if (strip && s.backlog.length) {
       let needsRebuild = false;
       s.backlog.forEach(t => {
@@ -1075,31 +1270,36 @@ window.VibeCode.Views = (function () {
         if (t.progress >= t.goal && !card.querySelector('.ship-btn')) needsRebuild = true;
         const progEl = card.querySelector('.ticket-prog');
         if (progEl) {
-          progEl.textContent = t.kind === 'lines'
+          const nextTxt = t.kind === 'lines'
             ? `${bn.format(t.progress)}/${bn.format(t.goal)}`
             : `${Math.floor(t.progress)}/${t.goal} ${t.kind}`;
+          if (progEl.textContent !== nextTxt) progEl.textContent = nextTxt;
         }
       });
       if (needsRebuild) renderBacklog();
     }
 
     // Boost timers (compact active strip on left + Shop->Boosts cards)
-    updateActiveBoostStrip();
+    if (codeVisible) updateActiveBoostStrip();
 
-    document.querySelectorAll('[data-boost]').forEach(btn => {
-      const id = btn.dataset.boost;
-      const b = d.BOOSTS.find(x => x.id === id);
-      if (!b) return;
-      btn.disabled = !((s.boostInv[id] || 0) > 0 || s.commits >= b.commitCost);
-      const card = btn.closest('.boost-card');
-      const descEl = card && card.querySelector('.boost-desc');
-      if (descEl) {
-        const timer = s.boostTimers[id] || 0;
-        descEl.textContent = `${timer > 0 ? `⏱ ${bn.formatTime(timer)} — ` : ''}${s.lang === 'vi' ? b.descVi : b.descEn}`;
-      }
-    });
+    if (activeTab === 'shop' && shopSub === 'boosts') {
+      document.querySelectorAll('[data-boost]').forEach(btn => {
+        const id = btn.dataset.boost;
+        const b = d.BOOSTS.find(x => x.id === id);
+        if (!b) return;
+        const shouldDis = !((s.boostInv[id] || 0) > 0 || s.commits >= b.commitCost);
+        if (btn.disabled !== shouldDis) btn.disabled = shouldDis;
+        const card = btn.closest('.boost-card');
+        const descEl = card && card.querySelector('.boost-desc');
+        if (descEl) {
+          const timer = s.boostTimers[id] || 0;
+          const nextDesc = `${timer > 0 ? `⏱ ${bn.formatTime(timer)} — ` : ''}${s.lang === 'vi' ? b.descVi : b.descEn}`;
+          if (descEl.textContent !== nextDesc) descEl.textContent = nextDesc;
+        }
+      });
+    }
 
-    // Shop live affordability
+    // Shop live affordability (in-place textContent only — ZERO innerHTML rebuilds mid-tap!)
     if (activeTab === 'shop') {
       if (shopSub === 'tap' || shopSub === 'auto') {
         const items = shopSub === 'tap' ? d.TAP_UPGRADES : d.AUTO_UPGRADES;
@@ -1108,16 +1308,30 @@ window.VibeCode.Views = (function () {
           const btn = document.querySelector(`[data-buy-cat="${shopSub}"][data-buy-id="${u.id}"]`);
           if (!btn) return;
           const plan = eco.resolveBuyQuantity(u, map[u.id] || 0);
-          btn.disabled = !plan.canAfford;
-          btn.innerHTML = `${bn.format(plan.cost)}<small>+${plan.count}</small>`;
+          const shouldDis = !plan.canAfford;
+          if (btn.disabled !== shouldDis) btn.disabled = shouldDis;
+          const costStr = bn.format(plan.cost);
+          const cntStr = `+${plan.count}`;
+          const costEl = btn.querySelector('.buy-cost');
+          const cntEl = btn.querySelector('.buy-cnt');
+          if (costEl && costEl.textContent !== costStr) costEl.textContent = costStr;
+          if (cntEl && cntEl.textContent !== cntStr) cntEl.textContent = cntStr;
         });
       } else if (shopSub === 'vibe') {
         window.VibeCode.VibeSystemsData.PILLARS.forEach(p => {
           p.tiers.forEach(t => {
             const cntEl = document.querySelector(`[data-vibe-cnt="${t.id}"]`);
-            if (cntEl) cntEl.textContent = `${bn.format(s.vibeCount[t.id] || 0)} (${s.vibeBought[t.id] || 0})`;
+            const nextCnt = `${bn.format(s.vibeCount[t.id] || 0)} (${s.vibeBought[t.id] || 0})`;
+            if (cntEl && cntEl.textContent !== nextCnt) cntEl.textContent = nextCnt;
             const btn = document.querySelector(`[data-vibe-buy="${t.id}"]`);
-            if (btn) btn.disabled = s.lines < eco.getVibeCost(t);
+            if (btn) {
+              const cost = eco.getVibeCost(t);
+              const shouldDis = s.lines < cost;
+              if (btn.disabled !== shouldDis) btn.disabled = shouldDis;
+              const costEl = btn.querySelector('.buy-cost');
+              const costStr = bn.format(cost);
+              if (costEl && costEl.textContent !== costStr) costEl.textContent = costStr;
+            }
           });
         });
       }
@@ -1163,9 +1377,10 @@ window.VibeCode.Views = (function () {
       });
     }
 
-    // Hold-to-Compile listeners on WRITE_CODE()
+    // Hold-to-Compile listeners on WRITE_CODE() (+ block mobile long-press context menu)
     const writeBtn = document.getElementById('btnWriteCode');
     if (writeBtn) {
+      writeBtn.addEventListener('contextmenu', (e) => e.preventDefault());
       writeBtn.addEventListener('pointerdown', () => window.VibeCode.Loop.setHoldingWrite(true));
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
         writeBtn.addEventListener(ev, () => window.VibeCode.Loop.setHoldingWrite(false));
@@ -1197,17 +1412,53 @@ window.VibeCode.Views = (function () {
     document.querySelector('.workspace').addEventListener('click', (e) => {
       const buyBtn = e.target.closest('[data-buy-id]');
       if (buyBtn) {
-        if (Eco().buyUpgrade(buyBtn.dataset.buyCat, buyBtn.dataset.buyId)) {
+        const cat = buyBtn.dataset.buyCat;
+        const id = buyBtn.dataset.buyId;
+        if (Eco().buyUpgrade(cat, id)) {
           if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
-          renderAll();
+          // In-place card update: zero DOM rebuild & zero scroll jump on rapid mobile tapping!
+          const card = buyBtn.closest('.upg-card');
+          const d = window.VibeCode.Data;
+          const items = cat === 'tap' ? d.TAP_UPGRADES : d.AUTO_UPGRADES;
+          const u = items.find(x => x.id === id);
+          if (card && u) {
+            const s = S();
+            const bn = BN();
+            const eco = Eco();
+            const lv = (cat === 'tap' ? s.tapLevels[id] : s.autoLevels[id]) || 0;
+            const verEl = card.querySelector('.upg-ver');
+            if (verEl) verEl.textContent = `v${lv}.0`;
+            if (cat === 'auto') {
+              const effEl = card.querySelector('.upg-eff');
+              if (effEl) {
+                const mMult = eco.getAutoMilestoneMult ? eco.getAutoMilestoneMult(lv) : 1;
+                const nextMs = (Math.floor(lv / 25) + 1) * 25;
+                const msTag = mMult > 1 ? ` • 🔥×${mMult}` : '';
+                effEl.textContent = `+${bn.format(u.rate * mMult)}/s (${s.lang === 'vi' ? 'Tổng' : 'Total'}: +${bn.format(u.rate * lv * mMult)}/s${msTag} • ×2@v${nextMs})`;
+              }
+            }
+            card.classList.remove('just-bought');
+            void card.offsetWidth;
+            card.classList.add('just-bought');
+          }
+          lastShopAffCheckAt = 0;
+          refreshLiveValues();
         }
         return;
       }
       const vibeBtn = e.target.closest('[data-vibe-buy]');
       if (vibeBtn) {
-        if (Eco().buyVibeUnit(vibeBtn.dataset.vibeBuy)) {
+        const tierId = vibeBtn.dataset.vibeBuy;
+        if (Eco().buyVibeUnit(tierId)) {
           if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
-          renderAll();
+          const row = vibeBtn.closest('.vibe-row');
+          if (row) {
+            row.classList.remove('just-bought');
+            void row.offsetWidth;
+            row.classList.add('just-bought');
+          }
+          lastShopAffCheckAt = 0;
+          refreshLiveValues();
         }
         return;
       }
@@ -1339,6 +1590,20 @@ window.VibeCode.Views = (function () {
         applyTheme(themeBtn.dataset.themePick);
         renderMore();
         window.VibeCode.Storage.save();
+        return;
+      }
+
+      const keyProfBtn = e.target.closest('[data-key-prof]');
+      if (keyProfBtn) {
+        S().keyProfile = keyProfBtn.dataset.keyProf;
+        window.VibeCode.Storage.save();
+        if (window.VibeCode.Audio) {
+          window.VibeCode.Audio.unlock();
+          window.VibeCode.Audio.keyClick(false);
+          setTimeout(() => window.VibeCode.Audio.keyClick(false), 95);
+        }
+        renderMore();
+        showToast(`⌨️ Switch: ${keyProfBtn.textContent.trim()}`);
       }
     });
 
@@ -1373,8 +1638,8 @@ window.VibeCode.Views = (function () {
     function updateChillIcon() {
       if (!btnChill) return;
       const m = S().ambientMode || 'off';
-      btnChill.textContent = m === 'rain' ? '🌧️' : (m === 'lofi' ? '🎹' : (m === 'both' ? '🎧✨' : '🎧'));
-      btnChill.style.borderColor = m === 'off' ? 'var(--border)' : 'var(--green)';
+      btnChill.textContent = m === 'musicbox' ? '💖🎵' : (m === 'rain' ? '🌧️' : (m === 'lofi' ? '🎹' : (m === 'both' ? '🎧✨' : '🎧')));
+      btnChill.style.borderColor = m === 'musicbox' ? '#f472b6' : (m === 'off' ? 'var(--border)' : 'var(--green)');
     }
     updateChillIcon();
     if (btnChill) {
@@ -1384,11 +1649,13 @@ window.VibeCode.Views = (function () {
         const btnSoundEl = document.getElementById('btnSound');
         if (btnSoundEl) btnSoundEl.textContent = S().soundOn ? '🔊' : '🔇';
         const en = S().lang === 'en';
+        const aName = (S().assistant && S().assistant.name) || 'Aria';
         const labels = {
           off: en ? '🎧 Chill Soundscape: OFF' : '🎧 Nhạc nền Lo-Fi & Mưa: TẮT',
           rain: en ? '🌧️ Ambient: Cozy Rain ON' : '🌧️ Âm thanh nền: Tiếng Mưa rơi',
           lofi: en ? '🎹 Ambient: 32-Bit Lo-Fi ON' : '🎹 Âm thanh nền: Nhạc Lo-Fi 32-Bit',
-          both: en ? '🎧✨ Ambient: Rain + Lo-Fi ON' : '🎧✨ Âm thanh nền: Mưa + Lo-Fi Chill'
+          both: en ? '🎧✨ Ambient: Rain + Lo-Fi ON' : '🎧✨ Âm thanh nền: Mưa + Lo-Fi Chill',
+          musicbox: en ? `💖🎵 ${aName}'s Secret Music Box ON` : `💖🎵 Hộp Nhạc Bí Mật của ${aName}: ĐANG PHÁT`
         };
         showToast(labels[m] || labels.off);
       });
@@ -1438,9 +1705,142 @@ window.VibeCode.Views = (function () {
       }
     });
 
-    // Dev Keyboard Shortcuts (Esc to close overlays; Alt+R/P/V/C for quick actions)
+    // Hidden Dev CLI Terminal (click [SYS]: line or press ` backtick)
+    const cliBar = document.getElementById('devCliBar');
+    const cliInp = document.getElementById('devCliInput');
+    const cliOut = document.getElementById('devCliOut');
+    const sysLine = document.getElementById('hudSysLine');
+    const btnCloseCli = document.getElementById('btnCloseCli');
+
+    function toggleDevCli(forceOpen) {
+      if (!cliBar) return;
+      const open = forceOpen !== undefined ? forceOpen : cliBar.hidden;
+      cliBar.hidden = !open;
+      if (!open && cliOut) cliOut.hidden = true;
+      if (open && cliInp) {
+        cliInp.value = '';
+        setTimeout(() => cliInp.focus(), 20);
+      }
+    }
+
+    function printCli(text) {
+      if (!cliOut) return;
+      cliOut.textContent = text;
+      cliOut.hidden = false;
+    }
+
+    function runDevCliCommand(raw) {
+      const cmd = (raw || '').trim().toLowerCase();
+      if (!cmd) return;
+      const s = S();
+      const en = s.lang === 'en';
+      const eco = Eco();
+      const bn = BN();
+      const prog = window.VibeCode.Progression;
+
+      if (cmd === 'clear' || cmd === 'cls') {
+        if (cliOut) cliOut.hidden = true;
+        return;
+      }
+      if (cmd === 'help' || cmd === '?') {
+        printCli('Commands: git status | neofetch | refactor | coffee | ascend | aria --byok | clear | sudo rm -rf /');
+        return;
+      }
+      if (cmd === 'aria --byok' || cmd === 'byok') {
+        toggleDevCli(false);
+        if (window.VibeCode.AssistantUI && window.VibeCode.AssistantUI.openAiAccountModal) {
+          window.VibeCode.AssistantUI.openAiAccountModal();
+        }
+        return;
+      }
+      if (cmd === 'git status' || cmd === 'status') {
+        const perk = prog && prog.getActivePerk ? prog.getActivePerk() : null;
+        const pct = Pres().getProgressPct().toFixed(1);
+        printCli(
+          `On branch epic/sprint-${s.sprint} (PR ${pct}%)\n` +
+          `Tech Debt: ${Math.round(s.techDebt || 0)}% | DAU: ${bn.formatInt(eco.getActiveUsers())}\n` +
+          `Perk: ${perk ? `${perk.icon} ${en ? perk.nameEn : perk.nameVi}` : 'None yet (Ascend at Lv.10)'}`
+        );
+        return;
+      }
+      if (cmd === 'neofetch' || cmd === 'whoami') {
+        const r = eco.getCurrentRank();
+        const aName = (s.assistant && s.assistant.name) || 'Aria';
+        printCli(
+          `  ___   ${(s.playerName || 'Dev Tycoon')}@vibecode-os\n` +
+          ` </> |  Rank: ${r.en} (Lv.${s.level || 1} / Asc.${s.ascension || 0})\n` +
+          ` /___\\  Output: ${bn.format(eco.getTapPower())}/tap • ${bn.format(eco.getAutoRate())}/s\n` +
+          `        Switch: ${(s.keyProfile || 'tactile').toUpperCase()} • WPM: ${s.stats.bestWpm || 0} • Advisor: ${aName}`
+        );
+        return;
+      }
+      if (cmd === 'refactor' || cmd === 'npm run refactor') {
+        const res = eco.performRefactor();
+        if (res) {
+          if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
+          printCli(`✓ Refactored cleanly: -${res.reduced}% Tech Debt (Clean Code +20% 35s)`);
+          renderAll();
+        } else {
+          printCli(`⏳ Refactor cooling down: ${Math.ceil(s.refactorCd || 0)}s left.`);
+        }
+        return;
+      }
+      if (cmd === 'coffee' || cmd === 'coffee --hot') {
+        const res = prog && prog.brewCoffee();
+        if (res) {
+          if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
+          printCli(`☕ Coffee brewed: x${res.mult} Global (${res.dur}s) & -15% Debt!`);
+          renderAll();
+        } else {
+          printCli(`⏳ Coffee recharging: ${Math.ceil((s.assistant && s.assistant.coffeeCd) || 0)}s left.`);
+        }
+        return;
+      }
+      if (cmd === 'ascend') {
+        if (prog && prog.canAscend()) {
+          toggleDevCli(false);
+          if (window.VibeCode.AssistantUI) window.VibeCode.AssistantUI.handleUserMessage('ascend');
+        } else if (prog) {
+          const ep = prog.getExpProgress();
+          printCli(`⚡ Lv.${ep.level}/${ep.cap} (${ep.pct.toFixed(1)}% EXP) — not ready yet.`);
+        }
+        return;
+      }
+      if (/rm\s+-rf/.test(cmd)) {
+        const aName = (s.assistant && s.assistant.name) || 'Aria';
+        const devoted = !!(window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode());
+        if (window.VibeCode.Audio) window.VibeCode.Audio.errorBuzz();
+        if (devoted) {
+          const u = window.VibeCode.AriaExtras.getDevotedCallName();
+          printCli(`💖 [${aName}]: Khoan đã ${u} ơi! Em khóa quyền sudo lại rồi — công sức hai đứa mình xây không để bay màu đâu nhé!`);
+        } else {
+          printCli(`🚫 [${aName}]: Permission denied! Nice try, Boss — production save is protected by 32-bit armor 😎`);
+        }
+        return;
+      }
+      printCli(`zsh: command not found: ${cmd} (type "help")`);
+    }
+
+    if (sysLine) sysLine.addEventListener('click', () => toggleDevCli());
+    if (btnCloseCli) btnCloseCli.addEventListener('click', () => toggleDevCli(false));
+    if (cliInp) {
+      cliInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const val = cliInp.value;
+          cliInp.value = '';
+          runDevCliCommand(val);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          toggleDevCli(false);
+        }
+      });
+    }
+
+    // Dev Keyboard Shortcuts (Esc to close overlays; ` for hidden CLI; Alt+R/P/V/C for quick actions)
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (cliBar && !cliBar.hidden) { toggleDevCli(false); return; }
         const modal = document.getElementById('modalOverlay');
         if (modal && !modal.hidden) { closeModal(); return; }
         const focusOv = document.getElementById('focusCompanion');
@@ -1460,6 +1860,7 @@ window.VibeCode.Views = (function () {
         if (tag0 !== 'INPUT' && tag0 !== 'TEXTAREA' && tag0 !== 'SELECT' && S().typingMode !== 'real') {
           const modal = document.getElementById('modalOverlay');
           if (!modal || modal.hidden) {
+            if (e.key === '`') { e.preventDefault(); toggleDevCli(); return; }
             const k0 = e.key.toLowerCase();
             if (k0 === '1') { switchTab('code'); return; }
             if (k0 === '2') { switchTab('shop'); return; }

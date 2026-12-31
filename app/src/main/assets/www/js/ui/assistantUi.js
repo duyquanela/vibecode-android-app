@@ -17,16 +17,16 @@ window.VibeCode.AssistantUI = (function () {
       { msg: 'gợi ý', label: '💡 Gợi ý ROI' },
       { msg: 'chuyển cấp', label: '⚡ Chuyển cấp' },
       { msg: 'pha cà phê', label: '☕ Cà phê' },
-      { msg: 'xoa đầu', label: '🖐️ Xoa đầu' },
-      { msg: 'thời tiết', label: '🌤️ Thời tiết' }
+      { msg: 'refactor', label: '🧹 Refactor' },
+      { msg: 'review pr', label: '👀 Review PR' }
     ],
     en: [
       { msg: 'status report', label: '📊 Status' },
       { msg: 'advice', label: '💡 ROI Advice' },
-      { msg: 'ascend', label: '⚡ Ascend' },
+      { msg: 'ascend', label: '⚡ Promote' },
       { msg: 'brew coffee', label: '☕ Coffee' },
-      { msg: 'pat head', label: '🖐️ Pat Head' },
-      { msg: 'weather', label: '🌤️ Weather' }
+      { msg: 'refactor', label: '🧹 Refactor' },
+      { msg: 'review pr', label: '👀 Review PR' }
     ]
   };
 
@@ -183,8 +183,18 @@ window.VibeCode.AssistantUI = (function () {
     const pBtn = document.querySelector('#chatModeSwitch [data-cmode="private"]');
     if (wBtn) wBtn.textContent = isEn() ? '🏢 Work' : '🏢 Việc';
     if (pBtn) pBtn.textContent = isEn() ? '🔒 Private' : '🔒 Riêng tư';
+    const founder = isFounderUnlocked();
+    const showVoiceControls = founder || !!(S().assistant && S().assistant.voiceReply);
+    const micBtn = document.getElementById('btnAriaMic');
+    const voiceBtn = document.getElementById('btnAriaVoice');
+    if (micBtn) micBtn.hidden = !showVoiceControls;
+    if (voiceBtn) voiceBtn.hidden = !showVoiceControls;
     const inp = document.getElementById('ariaChatInput');
-    if (inp) inp.placeholder = isEn() ? `Ask ${aName()} or tap Mic...` : `Hỏi ${aName()} hoặc bấm Micro...`;
+    if (inp) {
+      inp.placeholder = showVoiceControls
+        ? (isEn() ? `Ask ${aName()} or tap Mic...` : `Hỏi ${aName()} hoặc bấm Micro...`)
+        : (isEn() ? `Ask ${aName()} (ROI, status, refactor)...` : `Hỏi ${aName()} (ROI, tình hình, refactor)...`);
+    }
     updatePrivateBar();
     renderChips();
     updateHeaderLabels();
@@ -442,14 +452,24 @@ window.VibeCode.AssistantUI = (function () {
       }
     }
 
-    // Devoted Soulmate quick warm boost chip (shares 15s patAria cooldown)
+    // Devoted Soulmate quick warm boost chip (shares 15s patAria cooldown; triggers 💖 Resonance when paired with Coffee/Boost/Flow!)
     if (isDevoted() && /(tiếp sức|tiep suc|boost me|nạp tinh thần|nap tinh than)/.test(low)) {
       const res = Prog().patAria();
-      if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerAriaMood('love', 4.5);
+      if (window.VibeCode.DeskCanvas) {
+        if (res && res.resonance) window.VibeCode.DeskCanvas.triggerGoldenHearts();
+        else window.VibeCode.DeskCanvas.triggerAriaMood('love', 4.5);
+      }
       if (res) {
         if (window.VibeCode.Audio) window.VibeCode.Audio.warmChime();
         Views().renderAll();
-        pushChat('aria', window.VibeCode.AriaExtras.getDevotedBoostLine());
+        if (res.resonance) {
+          if (window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', '💖✨ RESONANCE MODE (30s): 100% CRIT + Trio Energy Link!', false);
+          pushChat('aria', isEn()
+            ? `💖✨ HEART-SYNC RESONANCE (30s)! Every tap is 100% CRIT +25% Global while ${aName()} links the Trio for you!`
+            : `💖✨ KÍCH HOẠT HỢP SỨC RESONANCE (30s)! 100% CRIT mọi cú gõ +25% Toàn Cục — ${aName()} đã nối năng lượng cả Bộ Ba cho người thương!`);
+        } else {
+          pushChat('aria', window.VibeCode.AriaExtras.getDevotedBoostLine());
+        }
       } else {
         const left = Math.ceil((S().assistant && S().assistant.patCd) || 0);
         const u = window.VibeCode.AriaExtras.getDevotedCallName();
@@ -464,7 +484,10 @@ window.VibeCode.AssistantUI = (function () {
     if (/(vỗ đầu|vo dau|pat|xoa đầu|xoa dau)/.test(low)) {
       const devoted = isDevoted();
       const res = Prog().patAria();
-      if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerAriaMood(devoted ? 'love' : 'blush', devoted ? 4.5 : 4);
+      if (window.VibeCode.DeskCanvas) {
+        if (res && res.resonance) window.VibeCode.DeskCanvas.triggerGoldenHearts();
+        else window.VibeCode.DeskCanvas.triggerAriaMood(devoted ? 'love' : 'blush', devoted ? 4.5 : 4);
+      }
       const pLine = window.VibeCode.AriaExtras ? window.VibeCode.AriaExtras.getPersonalityLine('pat', aName()) : '';
       if (res) {
         if (window.VibeCode.Audio) {
@@ -472,7 +495,14 @@ window.VibeCode.AssistantUI = (function () {
           else window.VibeCode.Audio.buy();
         }
         Views().renderAll();
-        pushChat('aria', pLine || (isEn() ? `Ehehe~ 😳✨ Thanks! (-5% Tech Debt)` : `Hihi cảm ơn Sếp nha~ 😳✨ (-5% Tech Debt)`));
+        if (res.resonance) {
+          if (window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', '💖✨ RESONANCE MODE (30s): 100% CRIT + Trio Energy Link!', false);
+          pushChat('aria', isEn()
+            ? `💖✨ RESONANCE MODE (30s) ACTIVATED! 100% Crit +25% Global with ${aName()}!`
+            : `💖✨ KÍCH HOẠT HỢP SỨC RESONANCE (30s)! 100% Crit +25% Toàn Cục cùng ${aName()}!`);
+        } else {
+          pushChat('aria', pLine || (isEn() ? `Ehehe~ 😳✨ Thanks! (-5% Tech Debt)` : `Hihi cảm ơn Sếp nha~ 😳✨ (-5% Tech Debt)`));
+        }
       } else {
         const left = Math.ceil((S().assistant && S().assistant.patCd) || 0);
         pushChat('aria', isEn()
@@ -483,7 +513,7 @@ window.VibeCode.AssistantUI = (function () {
     }
 
     // Local game-control commands execute immediately
-    if (/(chuyển cấp|chuyen cap|thăng cấp|đột phá|ascend|level up|promote|cà phê|ca phe|coffee|brew|bật auto|tắt auto|enable auto|disable auto|vibe prompt|review pr)/.test(low)) {
+    if (/(chuyển cấp|chuyen cap|thăng cấp|đột phá|ascend|level up|promote|cà phê|ca phe|coffee|brew|refactor|dọn nợ|bật auto|tắt auto|enable auto|disable auto|vibe prompt|review pr)/.test(low)) {
       handleWorkCommand(msg, low);
       return;
     }
@@ -516,14 +546,31 @@ window.VibeCode.AssistantUI = (function () {
         if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
         Views().renderAll();
         pushChat('aria', en
-          ? `🎉 Ascended to Lv.${res.newLevel} (${res.rank.en})! Earned +${res.coinsGain}🪙, +${res.commitsGain}₡, permanent x1.6 global output (held Lines & Upgrade Shop reset to 0). Pick your new Ascension Perk!`
-          : `🎉 Chuyển cấp thành công lên Lv.${res.newLevel} (${res.rank.vi})! Nhận +${res.coinsGain}🪙, +${res.commitsGain}₡ và nhân vĩnh viễn x1.6 sản lượng (đã reset Lines đang cầm & Cửa Hàng Nâng Cấp về 0). Chọn ngay thẻ Chiến Thuật mới!`);
+          ? `🎉 Promoted to Lv.${res.newLevel} (${res.rank.en})! Earned +${res.coinsGain}🪙, +${res.commitsGain}₡, permanent x1.6 global output (all Lines & Shop kept!). Pick your new Archetype Perk!`
+          : `🎉 Thăng chức thành công lên Lv.${res.newLevel} (${res.rank.vi})! Nhận +${res.coinsGain}🪙, +${res.commitsGain}₡ và nhân vĩnh viễn x1.6 sản lượng (giữ nguyên toàn bộ Lines & Shop!). Chọn ngay thẻ Chiến Thuật mới!`);
         openAscensionDraftModal(res);
       } else {
         const ep = prog.getExpProgress();
         pushChat('aria', en
-          ? `⚡ Currently Lv.${ep.level}/${ep.cap} (${ep.pct.toFixed(1)}% EXP). Fill Lv.${ep.cap} EXP to Ascend!`
+          ? `⚡ Currently Lv.${ep.level}/${ep.cap} (${ep.pct.toFixed(1)}% EXP). Fill Lv.${ep.cap} EXP to Promote!`
           : `⚡ Hiện Sếp đang ở Lv.${ep.level}/${ep.cap} (${ep.pct.toFixed(1)}%). Cần chạm mốc Lv.${ep.cap} đầy EXP để Chuyển Cấp!`);
+      }
+      return;
+    }
+
+    if (/(refactor|dọn nợ|don no)/.test(low)) {
+      const res = window.VibeCode.Economy && window.VibeCode.Economy.performRefactor ? window.VibeCode.Economy.performRefactor() : null;
+      if (res) {
+        if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
+        Views().renderAll();
+        pushChat('aria', en
+          ? `🧹 Refactored cleanly! Cut -${res.reduced}% Tech Debt and activated Clean Code +20% (35s)!`
+          : `🧹 Đã Refactor gọn gàng! Xả -${res.reduced}% Tech Debt và bật Code Sạch +20% (35s)!`);
+      } else {
+        const left = Math.ceil((s.refactorCd || 0));
+        pushChat('aria', en
+          ? (left > 0 ? `⏳ Refactor is cooling down (${left}s left).` : '✨ Tech Debt is already clean (0%)!')
+          : (left > 0 ? `⏳ Refactor đang hồi chiêu (còn ${left}s).` : '✨ Code đã sạch tinh (0% Tech Debt) rồi Sếp!'));
       }
       return;
     }
@@ -596,9 +643,13 @@ window.VibeCode.AssistantUI = (function () {
     }
 
     if (/(chào|chao|hello|hi|hey)/.test(low)) {
-      pushChat('aria', en
-        ? `Hello Boss ${s.playerName}! ${rt.icon} ${rt.clock} — ${rt.greetEn}`
-        : `Chào Sếp ${s.playerName}! ${rt.icon} ${rt.clock} rồi — ${rt.greetVi}`);
+      if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getCareerGreeting && !isDevoted()) {
+        pushChat('aria', window.VibeCode.AriaExtras.getCareerGreeting());
+      } else {
+        pushChat('aria', en
+          ? `Hello Boss ${s.playerName}! ${rt.icon} ${rt.clock} — ${rt.greetEn}`
+          : `Chào Sếp ${s.playerName}! ${rt.icon} ${rt.clock} rồi — ${rt.greetVi}`);
+      }
       return;
     }
 
@@ -692,6 +743,8 @@ window.VibeCode.AssistantUI = (function () {
           : `🔒 Chào mừng Người Chơi Đầu ${callUser()} vào góc riêng tư của ${aName()} 💜${incNote} Cứ tâm sự thoải mái hoặc nhắn "gọi mình là ..." / "mình thích ..." nha!`);
       } else if (isDevoted()) {
         pushChat('aria', window.VibeCode.AriaExtras.getDevotedGreeting());
+      } else if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getCareerGreeting) {
+        pushChat('aria', window.VibeCode.AriaExtras.getCareerGreeting());
       } else {
         pushChat('aria', en
           ? `Hi Boss! I'm ${aName()}, your AI Engineering Advisor. ${rt.icon} ${rt.clock}. Tap a chip below or ask for "status", "advice", "ascend", or "coffee"!`
@@ -930,39 +983,47 @@ window.VibeCode.AssistantUI = (function () {
     const devotedNoteHtml = isDevoted()
       ? `<div class="aria-daily-note">💌 ${window.VibeCode.AriaExtras.getDailyNote().replace(/</g, '&lt;')}</div>`
       : '';
+    const directiveHtml = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.renderDirectiveHtml)
+      ? window.VibeCode.AriaExtras.renderDirectiveHtml()
+      : '';
 
     const html = `
-      <div id="ariaTipBox" class="aria-tip-mini" hidden>
+      <div id="ariaTipBox" class="aria-tip-mini">
         <span>${prog.getBestAdvice()}</span>
         ${devotedNoteHtml}
+        ${directiveHtml}
       </div>
       ${s.isFounder
         ? `<div class="founder-pill" style="margin-top:0">🌟 ${en ? 'FOUNDING PLAYER — +100% Global & 🔒 Private Chat' : 'NGƯỜI CHƠI ĐẦU — +100% Toàn Cục & 🔒 Chat Riêng Tư'}</div>`
         : ''}
 
-      <!-- QUICK ACTIONS: PAT HEAD, BREW COFFEE & ADVISOR CHAT -->
+      <!-- QUICK ACTIONS: STREAMLINED TECH ADVISOR CONTROLS -->
       <div class="aria-box">
         <div class="review-actions" style="margin-bottom:6px">
-          <button id="btnAriaPat" class="btn-sec" style="padding:8px;border-color:#f472b6;color:#f472b6" ${a.patCd > 0 ? 'disabled' : ''}>
-            🖐️ ${en ? 'Pat Head' : 'Xoa Đầu'} ${a.patCd > 0 ? `(${Math.ceil(a.patCd)}s)` : '(-5% Debt)'}
-          </button>
+          ${isDevoted()
+            ? `<button id="btnAriaPat" class="btn-sec" style="padding:8px;border-color:#f472b6;color:#f472b6" ${a.patCd > 0 ? 'disabled' : ''} title="${en ? 'Combine with Coffee, Boost, or Flow to trigger 💖 Resonance (30s 100% Crit)!' : 'Bấm lúc đang có Cà Phê / Boost / Flow để kích hoạt 💖 Hợp Sức Resonance (30s 100% Crit)!'}">
+                🖐️ ${en ? 'Pat Head' : 'Xoa Đầu'} ${a.patCd > 0 ? `(${Math.ceil(a.patCd)}s)` : '(-5% Debt)'}
+              </button>`
+            : `<button id="btnAriaRefactor" class="btn-sec" style="padding:8px" ${(s.refactorCd || 0) > 0 ? 'disabled' : ''}>
+                🧹 Refactor ${(s.refactorCd || 0) > 0 ? `(${Math.ceil(s.refactorCd)}s)` : `(${Math.round(s.techDebt || 0)}% Debt)`}
+              </button>`}
           <button id="btnAriaCoffee" class="act-btn" style="padding:8px" ${a.coffeeCd > 0 ? 'disabled' : ''}>
-            ☕ ${en ? 'Coffee' : 'Pha Cà Phê'} ${a.coffeeCd > 0 ? `(${Math.ceil(a.coffeeCd)}s)` : `(x${s.level >= 80 ? 3 : 2} • -15% Debt)`}
+            ☕ ${en ? 'Coffee' : 'Pha Cà Phê'} ${a.coffeeCd > 0 ? `(${Math.ceil(a.coffeeCd)}s)` : `(x${s.level >= 50 ? 3 : 2} • -15% Debt)`}
           </button>
         </div>
         <button id="btnOpenAriaChat" class="btn-sec" style="width:100%;padding:8px;border-color:var(--accent);color:var(--accent)">
-          💬 ${en ? 'Open Advisor Chat & 🎙️ Voice Mic' : 'Mở Chat Cố Vấn & 🎙️ Micro'}${s.isFounder ? (en ? ' (+ 🔒 Private)' : ' (+ 🔒 Riêng tư)') : ''}
+          💬 ${en ? 'Open Tech Advisor Chat' : 'Mở Chat Cố Vấn Kỹ Thuật'}${s.isFounder ? (en ? ' (+ 🔒 Private)' : ' (+ 🔒 Riêng tư)') : ''}
         </button>
       </div>
 
-      <!-- INFINITE LEVEL & ASCENSION -->
+      <!-- INFINITE LEVEL & CAREER PROMOTION (NO SHOP/LINES RESET!) -->
       <div class="aria-box ${ep.ready ? 'ready-ascend' : ''}">
         <div style="display:flex;justify-content:space-between;font-weight:800;font-size:12px">
-          <span>🚀 ${en ? 'INFINITE LEVEL' : 'LEVEL VÔ HẠN'}: Lv.${ep.level} ${ep.level >= ep.cap ? '(CAP)' : `/ ${ep.cap}`}</span>
+          <span>🚀 ${en ? 'CAREER LEVEL' : 'CẤP ĐỘ SỰ NGHIỆP'}: Lv.${ep.level} ${ep.level >= ep.cap ? '(CAP)' : `/ ${ep.cap}`}</span>
           <span style="color:var(--green)">x${bn.format(mult)} ${en ? 'Global' : 'Toàn Cục'}</span>
         </div>
         <div style="font-size:10.5px;color:var(--text-dim);margin-top:2px">
-          ${en ? 'Rank' : 'Cấp bậc'}: <strong>${en ? pRank.en : pRank.vi}</strong> (${en ? 'Ascensions' : 'Đột phá'}: ${s.ascension || 0})
+          ${en ? 'Rank' : 'Cấp bậc'}: <strong>${en ? pRank.en : pRank.vi}</strong> (${en ? 'Promotions' : 'Đột phá'}: ${s.ascension || 0})
         </div>
         ${activePerk ? `<div class="perk-active-pill" style="border-color:${activePerk.color};color:${activePerk.color}">
           ${activePerk.icon} <strong>${en ? activePerk.nameEn : activePerk.nameVi}</strong> — <span>${en ? activePerk.descEn : activePerk.descVi}</span>
@@ -970,31 +1031,30 @@ window.VibeCode.AssistantUI = (function () {
         <div class="pr-bar"><div class="pr-fill" style="width:${ep.pct}%"></div></div>
         <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim);margin-bottom:4px">
           <span>EXP: ${bn.format(ep.exp)} / ${bn.format(ep.req)}</span>
-          <span>${ep.ready ? (en ? '⚡ READY TO ASCEND!' : '⚡ ĐÃ ĐỦ ĐIỀU KIỆN CHUYỂN CẤP!') : `${en ? 'Breakthrough at' : 'Chuyển cấp ở'} Lv.${ep.cap}`}</span>
+          <span>${ep.ready ? (en ? '⚡ READY TO PROMOTE!' : '⚡ ĐÃ ĐỦ ĐIỀU KIỆN THĂNG CHỨC!') : `${en ? 'Promotion at' : 'Chuyển cấp ở'} Lv.${ep.cap}`}</span>
         </div>
-        <div style="font-size:9.5px;color:var(--yellow);margin-bottom:7px">
-          🔄 ${en ? 'Resets held Lines to 0 & all Upgrade Shop items (Tap / Auto / VibeSys) to v0.0' : 'Chuyển cấp sẽ reset Lines đang cầm về 0 & toàn bộ Cửa Hàng Nâng Cấp (Tap / Auto / VibeSys) về v0.0'}
+        <div style="font-size:9.5px;color:var(--green);margin-bottom:7px">
+          ✨ ${en ? 'No reset! Keeps all Lines & Shop — only Merge PR resets the Sprint.' : 'Không reset! Giữ nguyên toàn bộ Lines & Cửa Hàng — chỉ Merge PR mới reset Sprint.'}
         </div>
         <button id="btnAriaAscend" class="merge-btn" ${ep.ready ? '' : 'disabled'}>
           ${ep.ready
-            ? (en ? '⚡ ASCEND NOW! (x1.6 Global + 🪙 + ₡)' : '⚡ CHUYỂN CẤP NGAY! (x1.6 Toàn Cục + 🪙 + ₡)')
-            : (en ? `Reach Lv.${ep.cap} & full EXP to Ascend` : `Đạt Lv.${ep.cap} & đầy EXP để Chuyển Cấp`)}
+            ? (en ? '⚡ PROMOTE NOW! (x1.6 Global + Perk + 🪙)' : '⚡ CHUYỂN CẤP NGAY! (x1.6 Toàn Cục + Thẻ + 🪙)')
+            : (en ? `Reach Lv.${ep.cap} & full EXP to Promote` : `Đạt Lv.${ep.cap} & đầy EXP để Chuyển Cấp`)}
         </button>
       </div>
 
-      <!-- EVOLUTION TIERS & AUTO-PILOT (Progressive: hides unreached tiers until unlocked!) -->
+      <!-- EVOLUTION TIERS & AUTO-PILOT (Only reveals tiers once unlocked — zero locked hints!) -->
       <div class="aria-box">
         ${(() => {
           const curLv = s.level || 1;
           const unlockedTiers = prog.ASSISTANT_TIERS.filter(t => curLv >= t.reqLevel);
-          const nextTier = prog.ASSISTANT_TIERS.find(t => curLv < t.reqLevel);
           const unlockedKeys = prog.AUTO_KEYS.filter(k => curLv >= k.reqLevel);
           const allOn = unlockedKeys.length > 0 && unlockedKeys.every(k => !!a[k.key]);
           const lastAct = prog.getLastAutoAction();
           return `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
           <div style="font-weight:800;font-size:11.5px;color:var(--purple)">
-            ⚙️ ${en ? `UNLOCKED FEATURES (${unlockedTiers.length}/${prog.ASSISTANT_TIERS.length})` : `CHỨC NĂNG ĐÃ MỞ (${unlockedTiers.length}/${prog.ASSISTANT_TIERS.length})`}
+            ⚙️ ${en ? 'UNLOCKED FEATURES' : 'CHỨC NĂNG ĐÃ MỞ'}
           </div>
           <div style="display:flex;align-items:center;gap:5px">
             ${curLv >= 10 ? `<span style="font-size:10px;color:var(--accent);font-weight:700">⚡ ${prog.getAutoPilotInterval()}s/${en ? 'pulse' : 'nhịp'}${prog.hasTrioOverclock() ? ' • 🤖x2' : ''}</span>` : ''}
@@ -1011,13 +1071,13 @@ window.VibeCode.AssistantUI = (function () {
             if (t.tier === 3) toggleHtml = `<input type="checkbox" data-auto-key="autoFixBug" ${a.autoFixBug ? 'checked' : ''} title="Auto-Fix Bug"/>`;
             if (t.tier === 4) toggleHtml = `<input type="checkbox" data-auto-key="autoUpgrade" ${a.autoUpgrade ? 'checked' : ''} title="Auto-Upgrade"/>`;
             if (t.tier === 5) toggleHtml = `<input type="checkbox" data-auto-key="autoVibe" ${a.autoVibe ? 'checked' : ''} title="Auto-VibeSystems"/>`;
-            if (t.tier === 6) toggleHtml = `<input type="checkbox" data-auto-key="autoVibePrompt" ${a.autoVibePrompt ? 'checked' : ''} title="Auto-Vibe Prompt"/>`;
-            if (t.tier === 8) toggleHtml = `
+            if (t.tier === 6) toggleHtml = `
               <div style="display:flex;gap:6px;align-items:center;font-size:10px">
                 <label style="display:flex;align-items:center;gap:2px;cursor:pointer" title="Auto-Coffee">☕<input type="checkbox" data-auto-key="autoCoffee" ${a.autoCoffee ? 'checked' : ''}/></label>
                 <label style="display:flex;align-items:center;gap:2px;cursor:pointer" title="Auto-Refactor">🧹<input type="checkbox" data-auto-key="autoRefactor" ${a.autoRefactor ? 'checked' : ''}/></label>
               </div>`;
-            if (t.tier === 9) toggleHtml = `<input type="checkbox" data-auto-key="autoSev1" ${a.autoSev1 ? 'checked' : ''} title="Auto-SEV-1"/>`;
+            if (t.tier === 7) toggleHtml = `<input type="checkbox" data-auto-key="autoVibePrompt" ${a.autoVibePrompt ? 'checked' : ''} title="Auto-Vibe Prompt"/>`;
+            if (t.tier === 8) toggleHtml = `<input type="checkbox" data-auto-key="autoSev1" ${a.autoSev1 ? 'checked' : ''} title="Auto-SEV-1"/>`;
             if (t.tier === 10) toggleHtml = `<input type="checkbox" data-auto-key="autoAscend" ${a.autoAscend ? 'checked' : ''} title="Auto-Ascend"/>`;
             return `
               <div class="aria-tier-row ok">
@@ -1029,24 +1089,18 @@ window.VibeCode.AssistantUI = (function () {
               </div>
             `;
           }).join('')}
-          ${nextTier ? `
-            <div class="aria-tier-row locked" style="justify-content:space-between">
-              <span>🔒 ${en ? `Next feature unlocks at Lv.${nextTier.reqLevel}` : `Chức năng tiếp theo mở ở Lv.${nextTier.reqLevel}`}</span>
-              <span style="font-size:10px">Lv.${curLv}/${nextTier.reqLevel}</span>
-            </div>` : ''}
         </div>
           `;
         })()}
       </div>
 
       ${window.VibeCode.AriaExtras ? window.VibeCode.AriaExtras.renderExtrasHtml() : ''}
-
-      <button id="btnAiAccountFooter" class="ai-account-footer">
-        <span>🔑 ${en ? 'Connect Personal AI Key (Gemini / ChatGPT)' : 'Kết nối AI cá nhân (Gemini / ChatGPT)'}</span>
-        <span class="ai-status-pill ${AI() && AI().isConnected() ? 'on' : ''}">
-          ${AI() && AI().isConnected() ? `● ${AI().getConfig().provider.toUpperCase()}` : '○ Offline'}
-        </span>
-      </button>
+      ${(AI() && AI().isConnected()) ? `
+        <button id="btnAiAccountFooter" class="ai-link-subtle">
+          <span>✨ ${en ? `Connected AI: ${AI().getConfig().provider.toUpperCase()}` : `AI đang nối: ${AI().getConfig().provider.toUpperCase()}`}</span>
+          <span class="ai-status-pill on">● ON</span>
+        </button>
+      ` : ''}
     `;
 
     Views().openModal(`👩‍💼 ${en ? 'Tech Advisor' : 'Trợ Lý Kỹ Thuật'} ${aName()}`, html);
@@ -1120,6 +1174,21 @@ window.VibeCode.AssistantUI = (function () {
 
     if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.bindExtrasEvents(openPanel);
 
+    const claimDirBtn = document.getElementById('btnClaimAriaDir');
+    if (claimDirBtn && window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.claimDirective) {
+      claimDirBtn.addEventListener('click', () => {
+        const res = window.VibeCode.AriaExtras.claimDirective();
+        if (res) {
+          if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
+          Views().showToast(en ? `🎯 Directive complete! +${res.rewardCommits}₡` : `🎯 Xong nhiệm vụ gợi ý! +${res.rewardCommits}₡`);
+          Views().renderAll();
+          openPanel();
+          const tb = document.getElementById('ariaTipBox');
+          if (tb) tb.hidden = false;
+        }
+      });
+    }
+
     const aiFoot = document.getElementById('btnAiAccountFooter');
     if (aiFoot) aiFoot.addEventListener('click', openAiAccountModal);
 
@@ -1133,6 +1202,13 @@ window.VibeCode.AssistantUI = (function () {
           if (window.VibeCode.Logs) {
             window.VibeCode.Logs.appendLine('TRACE', `⚡ ASCENDED! Lv.${res.newLevel} (${en ? res.rank.en : res.rank.vi}) +${res.coinsGain}🪙!`, false);
             if (isDevoted()) window.VibeCode.Logs.appendLine('TRACE', window.VibeCode.AriaExtras.getDevotedReaction('ascend'), false);
+          }
+          if (res.newAscension === 5 && window.VibeCode.AriaExtras) {
+            window.VibeCode.AriaExtras.addMemory('🤝', 'Mở khóa phong cách mới: Cộng Sự Ăn Ý (Ascension 5)!', 'Unlocked new Advisor Tone: Trusted Co-Founder (Ascension 5)!');
+            if (window.VibeCode.Logs) {
+              window.VibeCode.Logs.appendLine('TRACE', en ? '🤝 Unlocked Advisor Tone: Trusted Co-Founder!' : '🤝 Đã mở khóa phong cách Cố Vấn: Cộng Sự Ăn Ý!', false);
+            }
+            window.VibeCode.Storage.save();
           }
           if (isDevoted()) {
             window.VibeCode.AriaExtras.addMemory('💖', `Cùng nhau Chuyển Cấp lên Lv.${res.newLevel}!`, `Ascended together to Lv.${res.newLevel}!`);
@@ -1153,15 +1229,36 @@ window.VibeCode.AssistantUI = (function () {
         const devoted = isDevoted();
         const res = prog.patAria();
         if (res) {
-          if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerAriaMood(devoted ? 'love' : 'blush', devoted ? 4.5 : 4);
+          if (window.VibeCode.DeskCanvas) {
+            if (res.resonance) window.VibeCode.DeskCanvas.triggerGoldenHearts();
+            else window.VibeCode.DeskCanvas.triggerAriaMood(devoted ? 'love' : 'blush', devoted ? 4.5 : 4);
+          }
           if (window.VibeCode.Audio) {
             if (devoted && window.VibeCode.Audio.warmChime) window.VibeCode.Audio.warmChime();
             else window.VibeCode.Audio.buy();
           }
-          const toastLine = devoted && window.VibeCode.AriaExtras
-            ? window.VibeCode.AriaExtras.getPersonalityLine('pat', aName())
-            : (en ? `😳✨ ${aName()} smiled! -5% Tech Debt` : `😳✨ ${aName()} đỏ mặt vui vẻ! -5% Tech Debt`);
-          Views().showToast(toastLine);
+          if (res.resonance) {
+            if (window.VibeCode.Logs) window.VibeCode.Logs.appendLine('TRACE', '💖✨ RESONANCE MODE (30s): 100% CRIT + Trio Energy Link!', false);
+            Views().showToast(en ? `💖✨ RESONANCE (30s): 100% CRIT + Trio Link!` : `💖✨ HỢP SỨC RESONANCE (30s): 100% CRIT + Liên kết Bộ Ba!`, true);
+          } else {
+            const toastLine = devoted && window.VibeCode.AriaExtras
+              ? window.VibeCode.AriaExtras.getPersonalityLine('pat', aName())
+              : (en ? `😳✨ ${aName()} smiled! -5% Tech Debt` : `😳✨ ${aName()} đỏ mặt vui vẻ! -5% Tech Debt`);
+            Views().showToast(toastLine);
+          }
+          Views().renderAll();
+          openPanel();
+        }
+      });
+    }
+
+    const refBtn = document.getElementById('btnAriaRefactor');
+    if (refBtn) {
+      refBtn.addEventListener('click', () => {
+        const res = window.VibeCode.Economy && window.VibeCode.Economy.performRefactor ? window.VibeCode.Economy.performRefactor() : null;
+        if (res) {
+          if (window.VibeCode.Audio) window.VibeCode.Audio.bugFix();
+          Views().showToast(en ? `🧹 Refactored! -${res.reduced}% Debt • Clean Code +20% (35s)` : `🧹 Đã Refactor! -${res.reduced}% Debt • Code Sạch +20% (35s)`);
           Views().renderAll();
           openPanel();
         }
@@ -1354,5 +1451,5 @@ window.VibeCode.AssistantUI = (function () {
     syncLanguageUi();
   }
 
-  return { init, openPanel, toggleChat, updateHeaderLabels, syncLanguageUi, handleUserMessage, speakText, announceFromSystem };
+  return { init, openPanel, openAiAccountModal, toggleChat, updateHeaderLabels, syncLanguageUi, handleUserMessage, speakText, announceFromSystem };
 })();

@@ -12,7 +12,18 @@ window.VibeCode.Audio = (function () {
   let rainNode = null;
   let rainGain = null;
   let lofiTimer = null;
+  let musicBoxTimer = null;
   let chordStep = 0;
+  let mbStep = 0;
+
+  // Founding Player Exclusive: 32-Bit Anime Music Box Melody (16-note gentle loop, Hz)
+  const MUSIC_BOX_MELODY = [
+    523.25, 659.25, 783.99, 987.77,
+    880.00, 783.99, 659.25, 587.33,
+    523.25, 587.33, 659.25, 880.00,
+    783.99, 659.25, 587.33, 523.25
+  ];
+  const MUSIC_BOX_BASS = [174.61, 196.00, 164.81, 220.00]; // F3 -> G3 -> E3 -> A3
 
   // Tiny 44-byte valid silent PCM WAV to switch iOS hardware channel to Media Playback
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -254,32 +265,113 @@ window.VibeCode.Audio = (function () {
     }
   }
 
+  // --- FOUNDING PLAYER EXCLUSIVE: 💖 ARIA'S 32-BIT MUSIC BOX ---
+  function playMusicBoxNote() {
+    const s = window.VibeCode.State.data;
+    if (!s.soundOn || s.ambientMode !== 'musicbox' || !s.isFounder) return;
+    withRunningCtx((c) => {
+      const out = setupMaster(c);
+      const now = c.currentTime;
+      const idx = mbStep % MUSIC_BOX_MELODY.length;
+      const freq = MUSIC_BOX_MELODY[idx];
+      mbStep += 1;
+
+      // Crystalline music-box tine (fundamental + gentle 2x shimmer overtone)
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 1.4);
+
+      const hi = c.createOscillator();
+      const hg = c.createGain();
+      hi.type = 'sine';
+      hi.frequency.setValueAtTime(freq * 2, now);
+      hg.gain.setValueAtTime(0.0001, now);
+      hg.gain.linearRampToValueAtTime(0.025, now + 0.01);
+      hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      hi.connect(hg);
+      hg.connect(out);
+      hi.start(now);
+      hi.stop(now + 0.6);
+
+      // Warm soft felt-piano bass root every 4 notes
+      if (idx % 4 === 0) {
+        const bf = MUSIC_BOX_BASS[Math.floor(idx / 4) % MUSIC_BOX_BASS.length];
+        const b = c.createOscillator();
+        const bg = c.createGain();
+        b.type = 'triangle';
+        b.frequency.setValueAtTime(bf, now);
+        bg.gain.setValueAtTime(0.0001, now);
+        bg.gain.linearRampToValueAtTime(0.065, now + 0.08);
+        bg.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+        b.connect(bg);
+        bg.connect(out);
+        b.start(now);
+        b.stop(now + 2.5);
+      }
+    });
+  }
+
+  function startMusicBox() {
+    if (musicBoxTimer) return;
+    playMusicBoxNote();
+    musicBoxTimer = setInterval(playMusicBoxNote, 680);
+  }
+
+  function stopMusicBox() {
+    if (musicBoxTimer) {
+      clearInterval(musicBoxTimer);
+      musicBoxTimer = null;
+    }
+  }
+
   function syncAmbient() {
     const s = window.VibeCode.State.data;
+    if (s.ambientMode === 'musicbox' && !s.isFounder) s.ambientMode = 'off';
     const mode = s.soundOn ? (s.ambientMode || 'off') : 'off';
     if (mode === 'off') {
       stopRain();
       stopLofi();
+      stopMusicBox();
       return;
     }
     withRunningCtx((c) => {
       const cur = s.soundOn ? (s.ambientMode || 'off') : 'off';
       if (cur === 'rain' || cur === 'both') startRain(c); else stopRain();
       if (cur === 'lofi' || cur === 'both') startLofi(); else stopLofi();
+      if (cur === 'musicbox' && s.isFounder) startMusicBox(); else stopMusicBox();
     });
   }
 
   function cycleAmbient() {
-    const order = ['off', 'rain', 'lofi', 'both'];
     const s = window.VibeCode.State.data;
+    const order = s.isFounder ? ['off', 'rain', 'lofi', 'both', 'musicbox'] : ['off', 'rain', 'lofi', 'both'];
     const idx = order.indexOf(s.ambientMode || 'off');
     s.ambientMode = order[(idx + 1) % order.length];
     if (s.ambientMode !== 'off' && !s.soundOn) s.soundOn = true;
     unlock();
     syncAmbient();
-    if (s.ambientMode !== 'off') confirmChime();
+    if (s.ambientMode === 'musicbox') warmChime();
+    else if (s.ambientMode !== 'off') confirmChime();
     window.VibeCode.Storage.save();
     return s.ambientMode;
+  }
+
+  function haptic(pattern) {
+    try {
+      const s = window.VibeCode.State && window.VibeCode.State.data;
+      if (!s || !s.soundOn) return;
+      if (navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (e) {}
   }
 
   function confirmChime() {
@@ -289,35 +381,52 @@ window.VibeCode.Audio = (function () {
   const FLOW_NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 
   function keyClick(isCrit, comboStep) {
-    const pitch = 210 + Math.random() * 65;
-    tone(pitch, 0.036, 'triangle', 0.18, pitch * 0.5);
-    tone(1450 + Math.random() * 420, 0.016, 'square', 0.065, 720);
+    const s = window.VibeCode.State && window.VibeCode.State.data;
+    const prof = (s && s.keyProfile) || 'tactile';
+    if (prof === 'thocky') {
+      const low = 132 + Math.random() * 24;
+      tone(low, 0.048, 'sine', 0.24, low * 0.52);
+      tone(480 + Math.random() * 120, 0.015, 'triangle', 0.055, 240);
+    } else if (prof === 'clicky') {
+      const mid = 255 + Math.random() * 55;
+      tone(mid, 0.030, 'triangle', 0.17, mid * 0.5);
+      tone(2050 + Math.random() * 550, 0.014, 'square', 0.085, 1100);
+    } else {
+      const pitch = 210 + Math.random() * 65;
+      tone(pitch, 0.036, 'triangle', 0.18, pitch * 0.5);
+      tone(1450 + Math.random() * 420, 0.016, 'square', 0.065, 720);
+    }
     if (comboStep && comboStep > 0) {
       const note = FLOW_NOTES[Math.min(FLOW_NOTES.length - 1, comboStep - 1)];
       tone(note, 0.055, 'sine', 0.075, note * 1.03);
     }
     if (isCrit) {
+      haptic(8);
       setTimeout(() => tone(680, 0.12, 'triangle', 0.24, 1020), 22);
     }
   }
 
   function buy() {
+    haptic(6);
     tone(440, 0.08, 'triangle', 0.20, 660);
     setTimeout(() => tone(660, 0.10, 'triangle', 0.18, 880), 55);
   }
 
   function bugFix(streak) {
+    haptic(12);
     const mult = 1 + Math.min(8, Math.max(0, streak || 0)) * 0.04;
     tone(520 * mult, 0.09, 'sawtooth', 0.16, 880 * mult);
     setTimeout(() => tone(880 * mult, 0.13, 'triangle', 0.20, 1180 * mult), 65);
   }
 
   function alarm() {
+    haptic([24, 30, 24]);
     tone(740, 0.15, 'sawtooth', 0.18, 520);
     setTimeout(() => tone(740, 0.15, 'sawtooth', 0.18, 520), 180);
   }
 
   function errorBuzz() {
+    haptic([20, 25, 20]);
     tone(190, 0.17, 'sawtooth', 0.18, 120);
   }
 
@@ -326,12 +435,14 @@ window.VibeCode.Audio = (function () {
   }
 
   function pomodoroBell() {
+    haptic([15, 35, 20]);
     [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
       setTimeout(() => tone(f, 0.35, 'sine', 0.22), idx * 140);
     });
   }
 
   function mergeFanfare() {
+    haptic([15, 35, 20]);
     [440, 554, 659, 880].forEach((f, idx) => {
       setTimeout(() => tone(f, 0.20, 'triangle', 0.22), idx * 75);
     });
@@ -345,6 +456,7 @@ window.VibeCode.Audio = (function () {
 
   return {
     unlock,
+    haptic,
     confirmChime,
     warmChime,
     keyClick,

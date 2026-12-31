@@ -72,6 +72,9 @@ window.VibeCode.Economy = (function () {
     s.refactorCd = s.ascensionPerk === 'rapid_sprint' ? 22 : 30;
     s.cleanCodeTimer = Math.max(s.cleanCodeTimer || 0, 35);
     recordActivity(1);
+    if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.trackDirective) {
+      window.VibeCode.AriaExtras.trackDirective('refactor', 1);
+    }
     return { reduced: Math.round(before - (s.techDebt || 0)), newDebt: Math.round(s.techDebt || 0) };
   }
 
@@ -120,6 +123,27 @@ window.VibeCode.Economy = (function () {
     return { days, dayStreak, todayPts: days[days.length - 1].pts };
   }
 
+  function getLangMasteryLevel(langKey) {
+    const s = getState();
+    const k = langKey || s.codeLang || 'javascript';
+    return Math.min(5, (s.langMastery && s.langMastery[k]) || 0);
+  }
+
+  function getLangMasteryMult() {
+    return 1 + getLangMasteryLevel() * 0.03; // +3% Global per Mastery Lv (max +15% at Lv.5)
+  }
+
+  function advanceLangMastery(langKey) {
+    const s = getState();
+    const k = langKey || s.codeLang || 'javascript';
+    if (!s.langMastery || typeof s.langMastery !== 'object') s.langMastery = {};
+    const cur = s.langMastery[k] || 0;
+    if (cur >= 5) return { leveled: false, level: 5 };
+    s.langMastery[k] = cur + 1;
+    window.VibeCode.Storage.save();
+    return { leveled: true, level: cur + 1 };
+  }
+
   function getKnowledgeMult() {
     const s = getState();
     const count = Object.keys(s.completedLessons || {}).length;
@@ -137,7 +161,8 @@ window.VibeCode.Economy = (function () {
     const base = s.activeUsers || 0;
     if (base <= 0) return 0;
     const growth = 1 + Math.log10(1 + (s.totalLines || 0) / 1000) * 0.35;
-    return Math.floor(base * growth);
+    const saasChip = (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getActiveAiChip && window.VibeCode.BotsUI.getActiveAiChip() === 'saas') ? 1.30 : 1;
+    return Math.floor(base * growth * saasChip);
   }
 
   function getProductSlaInfo() {
@@ -156,7 +181,8 @@ window.VibeCode.Economy = (function () {
     if (count <= 0) return 0;
     const users = Math.max(100, getActiveUsers());
     const sla = getProductSlaInfo();
-    const raw = (count * 1.4 + Math.log10(users) * 0.9) * sla.commitMult;
+    const saasChip = (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getActiveAiChip && window.VibeCode.BotsUI.getActiveAiChip() === 'saas') ? 1.25 : 1;
+    const raw = (count * 1.4 + Math.log10(users) * 0.9) * sla.commitMult * saasChip;
     return Math.round(raw * 10) / 10;
   }
 
@@ -279,16 +305,21 @@ window.VibeCode.Economy = (function () {
     const coffeeMult = (s.assistant && s.assistant.coffeeBuffTimer > 0) ? (s.assistant.coffeeBuffMult || 2) : 1;
     const progMult = window.VibeCode.Progression ? window.VibeCode.Progression.getLevelAndAscensionMult() : 1;
     const compMult = window.VibeCode.Progression ? window.VibeCode.Progression.getCompanionGlobalMult() : 1;
+    const stockMult = window.VibeCode.StockUI ? window.VibeCode.StockUI.getPortfolioGlobalMult() : 1;
+    const overdriveMult = (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getOverdriveMult) ? window.VibeCode.BotsUI.getOverdriveMult() : 1;
     const roomB = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? window.VibeCode.AriaExtras.getRoomBonuses() : { global: 0, tap: 0, auto: 0, crit: 0, bug: 0, exp: 0 };
 
-    return (1 + s.mergesCount * 0.35 + s.coins * 0.08)
+    return (Math.pow(1.45, s.mergesCount || 0) * (1 + (s.coins || 0) * 0.08))
       * progMult
       * compMult
+      * stockMult
+      * overdriveMult
       * (1 + (roomB.global || 0))
       * getCertificateMult()
       * getAchievementMult()
       * getKnowledgeMult()
+      * getLangMasteryMult()
       * getProductMult()
       * pathGlobal
       * singMult
@@ -299,7 +330,8 @@ window.VibeCode.Economy = (function () {
       * cleanBuff
       * debtZoneMult
       * vibeJackpot
-      * coffeeMult;
+      * coffeeMult
+      * ((window.VibeCode.Progression && window.VibeCode.Progression.isResonanceActive && window.VibeCode.Progression.isResonanceActive()) ? 1.25 : 1);
   }
 
   function getCostDiscount() {
@@ -317,7 +349,8 @@ window.VibeCode.Economy = (function () {
     const perkCrit = s.ascensionPerk === 'overdrive' ? 0.12 : 0;
     const roomCrit = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (window.VibeCode.AriaExtras.getRoomBonuses().crit || 0) : 0;
-    const chance = Math.min(0.85, 0.05 + deskLv * 0.02 + techLv('crit_compiler') * 0.03 + techLv('starter_kb') * 0.01 + pathCrit + debtCrit + perkCrit + roomCrit);
+    const resActive = !!(window.VibeCode.Progression && window.VibeCode.Progression.isResonanceActive && window.VibeCode.Progression.isResonanceActive());
+    const chance = resActive ? 1.0 : Math.min(0.85, 0.05 + deskLv * 0.02 + techLv('crit_compiler') * 0.03 + techLv('starter_kb') * 0.01 + pathCrit + debtCrit + perkCrit + roomCrit);
     const mult = 3 + techLv('crit_compiler') * 0.5;
     return { chance, mult };
   }
@@ -337,7 +370,9 @@ window.VibeCode.Economy = (function () {
     const path = getActivePathObj();
     const pathTap = path.activeBuff.type === 'tap' ? (1 + path.activeBuff.val) : 1;
     const techTap = (1 + techLv('tap_kernel') * 0.4 + techLv('starter_kb') * 0.25) * Math.pow(1.5, techLv('chrono_comp'));
-    const codeBotTap = 1 + ((s.bots && s.bots.codeLv) || 0) * 0.12;
+    const effCodeLv = (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getEffectiveCodeLv)
+      ? window.VibeCode.BotsUI.getEffectiveCodeLv() : ((s.bots && s.bots.codeLv) || 0);
+    const codeBotTap = 1 + effCodeLv * 0.12;
     const minor = getMinorBonuses();
     const sprintMod = getSprintModifier().tapMult;
     const contractTap = getSprintContract().tapMult || 1;
@@ -354,10 +389,17 @@ window.VibeCode.Economy = (function () {
     const s = getState();
     const path = getActivePathObj();
     const pathVibe = path.activeBuff.type === 'vibe' ? (1 + path.activeBuff.val) : 1;
-    const aiBotBoost = 1 + ((s.bots && s.bots.aiLv) || 0) * 0.15;
+    const effAiLv = (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getEffectiveAiLv)
+      ? window.VibeCode.BotsUI.getEffectiveAiLv() : ((s.bots && s.bots.aiLv) || 0);
+    const aiBotBoost = 1 + effAiLv * 0.15;
     const contractVibe = getSprintContract().vibeMult || 1;
     const perkVibe = s.ascensionPerk === 'vibe_master' ? 1.45 : 1;
     return (1 + techLv('vibe_overclk') * 0.45) * pathVibe * aiBotBoost * contractVibe * perkVibe;
+  }
+
+  // Classic Idle Milestone Synergy: every 25 levels doubles an Auto upgrade's output (x2, x4, x8...)
+  function getAutoMilestoneMult(lv) {
+    return Math.pow(2, Math.floor((lv || 0) / 25));
   }
 
   function getAutoRate() {
@@ -366,7 +408,7 @@ window.VibeCode.Economy = (function () {
     let base = 0;
     d.AUTO_UPGRADES.forEach(u => {
       const lv = s.autoLevels[u.id] || 0;
-      if (lv > 0) base += u.rate * lv;
+      if (lv > 0) base += u.rate * lv * getAutoMilestoneMult(lv);
     });
     // Add </COMPUTE> T1 recursive production!
     const c1 = (s.vibeCount && s.vibeCount.c1) || 0;
@@ -417,6 +459,35 @@ window.VibeCode.Economy = (function () {
     });
     const cps = getCommitsPerSec();
     if (cps > 0) s.commits += cps * dt;
+  }
+
+  // Simulate recursive VibeSystems (T4 -> T1) cleanly during Offline away time
+  function simulateOfflineVibeSystems(offlineSec, eff) {
+    const s = getState();
+    if (!s.vibeCount || offlineSec < 30) return 0;
+    const hasHighTier = getVibe().PILLARS.some(p =>
+      p.tiers.slice(1).some(t => (s.vibeCount[t.id] || 0) > 0)
+    );
+    if (!hasHighTier) return 0;
+    const steps = 10;
+    const stepDt = (offlineSec * Math.min(1, eff || 0.75)) / steps;
+    const mult = getVibeSpeedMult() * stepDt;
+    let totalGenerated = 0;
+    for (let step = 0; step < steps; step++) {
+      getVibe().PILLARS.forEach(p => {
+        for (let i = p.tiers.length - 1; i >= 1; i--) {
+          const hi = p.tiers[i];
+          const lo = p.tiers[i - 1];
+          const hiAmt = s.vibeCount[hi.id] || 0;
+          if (hiAmt > 0) {
+            const add = hiAmt * hi.output * mult;
+            s.vibeCount[lo.id] = (s.vibeCount[lo.id] || 0) + add;
+            totalGenerated += add;
+          }
+        }
+      });
+    }
+    return Math.floor(totalGenerated);
   }
 
   function getVibeCost(tierObj) {
@@ -483,6 +554,9 @@ window.VibeCode.Economy = (function () {
     if (isCrit && Math.random() < 0.35) s.commits += 1;
     updateBacklogProgress('taps', 1);
     if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('tap', 1);
+    if (window.VibeCode.BotsUI && window.VibeCode.BotsUI.addSync) {
+      window.VibeCode.BotsUI.addSync(isCrit ? 3.0 : 1.2);
+    }
     return { gained, isCrit };
   }
 
@@ -514,6 +588,20 @@ window.VibeCode.Economy = (function () {
     s.lines = Math.max(0, s.lines - plan.cost);
     map[id] = owned + plan.count;
     s.commits += Math.max(1, Math.floor(plan.count / 2));
+    // Founding Player Living Aria: cheer when unlocking a major Shop tier for the first time
+    if (owned === 0 && (upg.baseCost || 0) >= 8500
+      && window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.isDevotedMode && window.VibeCode.AriaExtras.isDevotedMode()) {
+      const en = s.lang === 'en';
+      const u = window.VibeCode.AriaExtras.getDevotedCallName();
+      const upgName = en ? upg.nameEn : upg.nameVi;
+      const bubble = document.getElementById('botBubble');
+      if (bubble) {
+        bubble.textContent = en
+          ? `Unlocked ${upgName}! Our empire is scaling fast, ${u} 💖`
+          : `Lên hẳn ${upgName} rồi! Đế chế mình lớn nhanh ghê ${u} 💖`;
+      }
+      if (window.VibeCode.DeskCanvas) window.VibeCode.DeskCanvas.triggerAriaMood('love', 2.6);
+    }
     return true;
   }
 
@@ -566,6 +654,56 @@ window.VibeCode.Economy = (function () {
     s.respecUsedSprint = s.sprint;
     window.VibeCode.Storage.save();
     return { ok: true, refunded: refund, wasFree: isFree, fee: commitFee };
+  }
+
+  function saveTechPreset(slotId) {
+    if (slotId !== 'afk' && slotId !== 'active') return { ok: false, reason: 'slot' };
+    const s = getState();
+    const spent = getTechSpentCoins();
+    if (spent <= 0) return { ok: false, reason: 'empty' };
+    if (!s.techPresets || typeof s.techPresets !== 'object') s.techPresets = { afk: null, active: null };
+    const snap = {};
+    Object.keys(s.techLevels || {}).forEach(k => {
+      if (s.techLevels[k] > 0) snap[k] = s.techLevels[k];
+    });
+    s.techPresets[slotId] = snap;
+    window.VibeCode.Storage.save();
+    return { ok: true, nodes: Object.keys(snap).length };
+  }
+
+  function applyTechPreset(slotId) {
+    const s = getState();
+    const preset = s.techPresets && s.techPresets[slotId];
+    if (!preset || !Object.keys(preset).length) return { ok: false, reason: 'empty' };
+
+    if (getTechSpentCoins() > 0) {
+      const r = respecTechStack();
+      if (!r.ok) return r;
+    }
+
+    const ordered = (getExtra().SKILL_TREE || []).slice().sort((a, b) => (a.row || 0) - (b.row || 0));
+    let boughtLevels = 0;
+    let progress = true;
+    // Pass 1: unlock v1.0 prerequisites along tree hierarchy
+    while (progress) {
+      progress = false;
+      ordered.forEach(n => {
+        const want = preset[n.id] || 0;
+        if (want > 0 && techLv(n.id) === 0 && isSkillUnlocked(n) && s.coins >= getTechNodeCost(n)) {
+          if (buyTechNode(n.id)) { boughtLevels += 1; progress = true; }
+        }
+      });
+    }
+    // Pass 2: fill remaining desired levels greedily while coins allow
+    ordered.forEach(n => {
+      const want = Math.min(n.maxLv, preset[n.id] || 0);
+      while (techLv(n.id) < want && isSkillUnlocked(n) && s.coins >= getTechNodeCost(n)) {
+        if (buyTechNode(n.id)) boughtLevels += 1;
+        else break;
+      }
+    });
+    window.VibeCode.Storage.save();
+    return { ok: true, boughtLevels };
   }
 
   function activateBoost(id) {
@@ -709,6 +847,10 @@ window.VibeCode.Economy = (function () {
 
     s.backlogShipped += 1;
     recordActivity(2);
+    if (window.VibeCode.BotsUI && window.VibeCode.BotsUI.addSync) window.VibeCode.BotsUI.addSync(10);
+    if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.trackDirective) {
+      window.VibeCode.AriaExtras.trackDirective('ship_ticket', 1);
+    }
     s.backlog.splice(idx, 1);
     ensureBacklog();
     return { ...t, stackBonusCommits };
@@ -721,17 +863,22 @@ window.VibeCode.Economy = (function () {
     const accBug = window.VibeCode.Progression ? window.VibeCode.Progression.getAccessoryBugMult() : 1;
     const roomBug = (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.getRoomBonuses)
       ? (1 + (window.VibeCode.AriaExtras.getRoomBonuses().bug || 0)) : 1;
-    const bounty = (1 + techLv('bug_bounty') * 0.75) * (getSprintContract().bugMult || 1) * breakMult * accBug * roomBug;
+    const sentChip = (window.VibeCode.BotsUI && window.VibeCode.BotsUI.getActiveAiChip && window.VibeCode.BotsUI.getActiveAiChip() === 'sentinel') ? 1.35 : 1;
+    const bounty = (1 + techLv('bug_bounty') * 0.75) * (getSprintContract().bugMult || 1) * breakMult * accBug * roomBug * sentChip;
     const perkBugCommit = s.ascensionPerk === 'bug_hunter' ? 2 : 1;
     const rewardLines = Math.max(25, Math.floor(((getAutoRate() * 10) + (getTapPower() * 12)) * bounty));
     const rewardCommits = Math.ceil((2 + Math.floor(s.sprint / 2)) * bounty * perkBugCommit);
     s.stats.bugsFixed += 1;
     recordActivity(1);
+    if (window.VibeCode.AriaExtras && window.VibeCode.AriaExtras.trackDirective) {
+      window.VibeCode.AriaExtras.trackDirective('fix_bugs', 1);
+    }
     s.commits += rewardCommits;
     reduceTechDebt(5);
     addLines(rewardLines);
     updateBacklogProgress('bugs', 1);
     if (window.VibeCode.AriaExtras) window.VibeCode.AriaExtras.trackWishProgress('bug', 1);
+    if (window.VibeCode.BotsUI && window.VibeCode.BotsUI.addSync) window.VibeCode.BotsUI.addSync(8);
     return { rewardLines, rewardCommits };
   }
 
@@ -892,11 +1039,12 @@ window.VibeCode.Economy = (function () {
       tapPct: Math.round((tapEst / sum) * 100),
       autoPct: Math.round((autoR / sum) * 100),
       items: [
-        { k: 'Prestige',    v: 1 + s.mergesCount * 0.35 + s.coins * 0.08 },
+        { k: 'Prestige',    v: Math.pow(1.45, s.mergesCount || 0) * (1 + (s.coins || 0) * 0.08) },
         { k: 'Lv/Asc',      v: prog ? prog.getLevelAndAscensionMult() : 1 },
         { k: 'Aria',        v: prog ? prog.getCompanionGlobalMult() : 1 },
         { k: 'Products',    v: getProductMult() },
         { k: 'Learn/Cert',  v: getCertificateMult() * getKnowledgeMult() },
+        { k: 'Mastery',     v: getLangMasteryMult() },
         { k: 'Ach',         v: getAchievementMult ? getAchievementMult() : 1 },
         { k: 'Perk',        v: s.ascensionPerk === 'rapid_sprint' ? 1.35 : 1 }
       ]
@@ -914,6 +1062,9 @@ window.VibeCode.Economy = (function () {
     recordActivity,
     getHeatmap28,
     getKnowledgeMult,
+    getLangMasteryLevel,
+    getLangMasteryMult,
+    advanceLangMastery,
     getProductMult,
     getActiveUsers,
     getProductSlaInfo,
@@ -929,10 +1080,12 @@ window.VibeCode.Economy = (function () {
     getCostDiscount,
     getCritStats,
     getTapPower,
+    getAutoMilestoneMult,
     getAutoRate,
     getCommitsPerSec,
     getVibeSpeedMult,
     tickVibeSystems,
+    simulateOfflineVibeSystems,
     getVibeCost,
     buyVibeUnit,
     getCurrentRank,
@@ -945,6 +1098,8 @@ window.VibeCode.Economy = (function () {
     getTechSpentCoins,
     buyTechNode,
     respecTechStack,
+    saveTechPreset,
+    applyTechPreset,
     activateBoost,
     ensureBacklog,
     shipTicket,

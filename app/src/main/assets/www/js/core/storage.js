@@ -75,7 +75,7 @@ window.VibeCode.Storage = (function () {
       const now = Date.now();
       const elapsedSec = Math.max(0, Math.floor((now - (fresh.lastSavedAt || now)) / 1000));
       const offLv = (fresh.techLevels && fresh.techLevels.offline_prod) || 0;
-      const capSec = Math.min(24, 4 + offLv * 2) * 3600;
+      const capSec = Math.min(48, 8 + offLv * 4) * 3600;
       const offlineSec = Math.min(elapsedSec, capSec);
       fresh.lastSavedAt = now;
       return { loaded: true, offlineSec };
@@ -153,7 +153,8 @@ window.VibeCode.Storage = (function () {
         s.stats.filesRun || 0,
         s.stats.pomodoroDone || 0,
         Math.round(s.stats.focusMinutes || 0),
-        s.stats.cleanMerges || 0
+        s.stats.cleanMerges || 0,
+        s.stats.bestBugRush || 0
       ],
       ai: [
         a.name || 'Aria',
@@ -173,7 +174,19 @@ window.VibeCode.Storage = (function () {
         Object.keys(a.accessories || {}),
         Object.keys(a.equipped || {}).filter(k => a.equipped[k])
       ],
-      bt: s.bots ? [s.bots.aiLv || 0, s.bots.aiColor || 'cyan', s.bots.codeLv || 0, s.bots.codeAcc || 'none'] : [0, 'cyan', 0, 'none'],
+      bt: s.bots ? [
+        s.bots.aiLv || 0,
+        s.bots.aiColor || 'cyan',
+        s.bots.codeLv || 0,
+        s.bots.codeAcc || 'none',
+        s.bots.aiName || 'AI Hover-Bot',
+        s.bots.aiChip || 'saas',
+        s.bots.codeName || 'Code Bot',
+        s.bots.codeChip || 'turbo',
+        Math.round(s.bots.syncPct || 0),
+        s.bots.aiMission || null,
+        s.bots.codeMission || null
+      ] : [0, 'cyan', 0, 'none', 'AI Hover-Bot', 'saas', 'Code Bot', 'turbo', 0, null, null],
       vk: s.stocks ? [
         s.stocks.holdings || {},
         Math.round(s.stocks.realizedProfit || 0),
@@ -272,6 +285,7 @@ window.VibeCode.Storage = (function () {
         pomodoroDone: st[8] || 0,
         focusMinutes: st[9] || 0,
         cleanMerges: st[10] || 0,
+        bestBugRush: st[11] || 0,
         matchedLangs: arrToMap(p.ml)
       },
       assistant: {
@@ -317,7 +331,15 @@ window.VibeCode.Storage = (function () {
         aiLv: Number(bt[0]) || 0,
         aiColor: bt[1] || 'cyan',
         codeLv: Number(bt[2]) || 0,
-        codeAcc: bt[3] || 'none'
+        codeAcc: bt[3] || 'none',
+        aiName: bt[4] || 'AI Hover-Bot',
+        aiChip: bt[5] || 'saas',
+        codeName: bt[6] || 'Code Bot',
+        codeChip: bt[7] || 'turbo',
+        syncPct: Number(bt[8]) || 0,
+        overdriveTimer: 0,
+        aiMission: (bt[9] && typeof bt[9] === 'object') ? bt[9] : null,
+        codeMission: (bt[10] && typeof bt[10] === 'object') ? bt[10] : null
       },
       stocks: {
         holdings: (Array.isArray(p.vk) && p.vk[0] && typeof p.vk[0] === 'object') ? p.vk[0] : {},

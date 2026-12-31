@@ -2,7 +2,7 @@
 <html lang="vi" data-theme="github-dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0e14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,7 +37,6 @@
         <div class="hud-actions">
           <span class="rt-clock" id="hudClock" data-i18n-title="clockTitle" title="Thời gian thực">🌙 00:00:00</span>
           <button id="btnChatFab" class="icon-btn" data-i18n-title="chatFabTitle" title="Chat & Micro với Trợ Lý Aria">💬</button>
-          <button id="btnStock" class="icon-btn" title="VibeStock — Sàn Cổ Phiếu IT">📈</button>
           <button id="btnPomodoro" class="icon-btn" data-i18n-title="pomodoroTitle" title="Chế độ Pomodoro Focus (25p làm việc / 5p nghỉ)">🍅</button>
           <button id="btnChill" class="icon-btn" data-i18n-title="chillTitle" title="Âm thanh Lo-Fi & Mưa">🎧</button>
           <button id="btnLang" class="icon-btn" title="VI / EN">VI</button>
@@ -53,7 +52,13 @@
           <span class="rate-sep">|</span>
           <span class="rate-chip"><span class="rate-ico">⚙️</span> <strong id="hudAutoRate">0/s</strong> <small>AUTO</small></span>
         </div>
-        <div class="hero-sys" id="hudSysLine">[SYS]: Prestige +0% • Crit 5% • Taps: 0</div>
+        <div class="hero-sys" id="hudSysLine" title=">_ Click or press ` to open hidden Dev CLI">[SYS]: Prestige +0% • Crit 5% • Taps: 0</div>
+        <div id="devCliBar" class="dev-cli-bar" hidden>
+          <span class="cli-prompt">&gt;_</span>
+          <input id="devCliInput" class="cli-input" type="text" autocomplete="off" spellcheck="false" placeholder="help | git status | neofetch | coffee"/>
+          <button id="btnCloseCli" type="button" class="mini-btn" title="Close">✕</button>
+        </div>
+        <pre id="devCliOut" class="dev-cli-out" hidden></pre>
         <!-- Infinite Level EXP Bar (click to open Aria Ascension Panel) -->
         <div class="hud-exp-wrap" id="hudExpWrap" data-i18n-title="expTitle" title="Bấm để mở Nữ Trợ Lý & Chuyển Cấp">
           <div class="hud-exp-meta">
@@ -103,8 +108,12 @@
           <div class="editor-bar">
             <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
             <span class="editor-file" id="editorFilename">src/main.js</span>
+            <span class="ed-mastery" id="editorMastery" hidden>★Lv.1</span>
+            <button id="btnNextFile" class="ed-mini-btn" type="button" hidden title="Đổi file tiếp theo">↻</button>
             <button id="btnEditCustom" class="ed-mini-btn" type="button" hidden data-i18n-title="editCustomTitle" title="Chỉnh sửa file code của riêng bạn">✏️</button>
             <span class="editor-stats" id="editorStats" hidden>0 WPM • 100%</span>
+            <button id="btnQuickFix" class="ed-fix-btn" type="button" hidden title="Sửa lỗi cú pháp trực tiếp (+2₡, -6% Debt)">💡 Fix</button>
+            <button id="btnAiTab" class="ed-tab-btn" type="button" hidden title="Nhấn Tab hoặc chạm để AI hoàn thành dòng (Crit x2.5)">✨ Tab</button>
             <button id="btnRunCode" class="ed-run-btn" type="button" hidden data-i18n-title="runCodeTitle" title="Chạy thử file code">▶ Run</button>
             <button id="btnTypingMode" class="ed-mode-btn" type="button" data-i18n-title="typingModeTitle" title="Chuyển chế độ Gõ Vibe / Gõ Code Thật">⚡ Vibe</button>
           </div>
@@ -112,6 +121,7 @@
             <pre class="code-output" id="codeOutput"></pre>
           </div>
           <div class="editor-console" id="editorConsole" hidden></div>
+          <div class="mobile-token-bar" id="mobileTokenBar" hidden></div>
           <div id="floatLayer" class="float-layer"></div>
         </div>
 

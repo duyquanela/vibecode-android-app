@@ -22,6 +22,12 @@ window.VibeCode.AriaExtras = (function () {
       sampleEn: 'If it compiles, ship it! Brew some coffee and pray CI/CD stays green 🤪'
     },
     {
+      id: 'partner', icon: '🤝', reqAscension: 5,
+      nameVi: 'Cộng Sự Ăn Ý', nameEn: 'Trusted Co-Founder',
+      sampleVi: 'Quyết định ở Sếp, hạ tầng cứ để em gánh — mình đã đồng hành đủ lâu để hiểu nhau chỉ qua 1 dòng commit 🤝',
+      sampleEn: 'Your call, Partner — I have the infrastructure covered. We have shipped enough sprints to trust each other completely 🤝'
+    },
+    {
       id: 'devoted', icon: '💖', founderOnly: true,
       nameVi: 'Tri Kỷ Sâu Đậm', nameEn: 'Devoted Soulmate',
       sampleVi: 'Với Người Chơi Đầu của em, em hoàn toàn tin tưởng và gắn kết sâu đậm trên từng dòng code — mãi ở bên Sếp 💖',
@@ -36,8 +42,16 @@ window.VibeCode.AriaExtras = (function () {
     mentor: 'mentor',
     lead: 'lead',
     meme: 'meme',
+    partner: 'partner',
     devoted: 'devoted'
   };
+
+  const DIRECTIVE_POOL = [
+    { id: 'fix_bugs', kind: 'fix_bugs', target: 2, rewardCommits: 5, vi: 'Chạm diệt 2 Bug đỏ trên Logs', en: 'Squash 2 red Bugs on Logs' },
+    { id: 'refactor', kind: 'refactor', target: 1, rewardCommits: 5, vi: 'Chạy Refactor dọn Tech Debt 1 lần', en: 'Run Refactor once to clear Debt' },
+    { id: 'ship_ticket', kind: 'ship_ticket', target: 1, rewardCommits: 6, vi: 'Hoàn thành & Ship 1 Ticket Backlog', en: 'Complete & Ship 1 Backlog Ticket' },
+    { id: 'run_file', kind: 'run_file', target: 1, rewardCommits: 5, vi: 'Gõ hết & bấm ▶ Run 1 file code', en: 'Finish & ▶ Run 1 completed code file' }
+  ];
 
   let secAcc = 0;
 
@@ -65,6 +79,7 @@ window.VibeCode.AriaExtras = (function () {
     const a = s.assistant;
     a.personality = LEGACY_MAP[a.personality] || 'mentor';
     if (a.personality === 'devoted' && !s.isFounder) a.personality = 'mentor';
+    if (a.personality === 'partner' && (s.ascension || 0) < 5) a.personality = 'mentor';
     if (typeof a.autoWardrobe !== 'boolean') a.autoWardrobe = true;
     if (!Array.isArray(a.memories)) a.memories = [];
     if (!Array.isArray(a.reminders)) a.reminders = [];
@@ -94,6 +109,7 @@ window.VibeCode.AriaExtras = (function () {
     const mapped = LEGACY_MAP[id];
     if (!mapped) return;
     if (mapped === 'devoted' && !S().isFounder) return;
+    if (mapped === 'partner' && (S().ascension || 0) < 5) return;
     const a = ensureExtras();
     if (a.personality === mapped) return;
     a.personality = mapped;
@@ -103,6 +119,159 @@ window.VibeCode.AriaExtras = (function () {
   function isDevotedMode() {
     const s = S();
     return !!(s && s.isFounder && ensureExtras().personality === 'devoted');
+  }
+
+  function isPartnerMode() {
+    const s = S();
+    return !!(s && !isDevotedMode() && ensureExtras().personality === 'partner' && (s.ascension || 0) >= 5);
+  }
+
+  // Career Rapport evolves naturally with Ascension count (0: Intern/Junior, 1: Mid/Senior, 2: Staff/Co-Founder)
+  function getCareerRapport() {
+    const asc = (S() && S().ascension) || 0;
+    if (asc >= 4) return 2;
+    if (asc >= 2) return 1;
+    return 0;
+  }
+
+  function getCareerGreeting() {
+    const s = S();
+    const en = isEn();
+    const n = (s.assistant && s.assistant.name) || 'Aria';
+    const rt = window.VibeCode.Progression ? window.VibeCode.Progression.getRealTimeInfo() : { icon: '☀️', clock: '12:00' };
+    const pName = s.playerName || (en ? 'Boss' : 'Sếp');
+    if (isPartnerMode()) {
+      return en
+        ? `🤝 Ready when you are, Partner ${pName}. ${rt.icon} ${rt.clock} — your call on the roadmap, I've got the infrastructure covered.`
+        : `🤝 Sẵn sàng rồi đây Cộng sự ${pName}. ${rt.icon} ${rt.clock} — quyết định ở Sếp, hạ tầng cứ để ${n} gánh.`;
+    }
+    const stage = getCareerRapport();
+    if (stage === 2) {
+      return en
+        ? `🏛️ Welcome back, Co-Founder ${pName} (${rt.icon} ${rt.clock}). All systems nominal — say the word and ${n} executes.`
+        : `🏛️ Chào mừng Đồng sáng lập ${pName} (${rt.icon} ${rt.clock}). Hệ thống ổn định — quyết định ở Sếp, hạ tầng cứ để ${n} gánh!`;
+    }
+    if (stage === 1) {
+      return en
+        ? `⚡ Hey ${pName}, ${rt.icon} ${rt.clock}. Code looks sharp — ping me for "status", "advice", or "coffee" anytime.`
+        : `⚡ Chào đồng đội ${pName}, ${rt.icon} ${rt.clock} rồi. Nhịp code đang rất gọn — cần "tình hình", "gợi ý" hay "cà phê" cứ gọi ${n}!`;
+    }
+    return en
+      ? `👩‍💻 Hi ${pName}! I'm ${n}, your Tech Advisor (${rt.icon} ${rt.clock}). Tip: tap a quick chip below to check "status", "advice", or brew "coffee"!`
+      : `👩‍💻 Chào ${pName}! Mình là ${n} — Trợ lý Kỹ thuật đồng hành cùng bạn (${rt.icon} ${rt.clock}). Mẹo nhỏ: bấm nhanh "tình hình", "gợi ý" hoặc "cà phê" bên dưới nhé!`;
+  }
+
+  // 1-line Sprint Post-Mortem after Merge PR based on actual Sprint playstyle & active Advisor Tone
+  function getSprintPostMortem(prevDebt) {
+    const s = S();
+    const en = isEn();
+    const p = getPersonality().id;
+    const wpm = (s.stats && s.stats.bestWpm) || 0;
+    const debt = Math.round(prevDebt || 0);
+    const style = debt <= 25 ? 'clean' : (wpm >= 40 ? 'speed' : 'idle');
+
+    const lines = {
+      clean: {
+        vi: {
+          mentor: '🧠 Hậu kiểm Sprint: Tech Debt cực thấp — code sạch chuẩn Production, rất đáng khen!',
+          lead: '🕶️ Post-Mortem: 0 nợ kỹ thuật lọt lên main. Tiêu chuẩn kỹ thuật 10/10.',
+          meme: '🤪 Hậu kiểm: Code sạch đến mức QA thất nghiệp luôn rồi Sếp ơi!',
+          partner: '🤝 Hậu kiểm Cộng sự: Release sạch bong không tì vết — đúng phong độ của chúng ta.'
+        },
+        en: {
+          mentor: '🧠 Sprint Post-Mortem: Super clean Tech Debt — production-grade craftsmanship!',
+          lead: '🕶️ Post-Mortem: Zero spaghetti leaked to main. 10/10 engineering discipline.',
+          meme: '🤪 Post-Mortem: Code so clean QA had to go play ping-pong!',
+          partner: '🤝 Co-Founder Review: Spotless release — exactly how we ship together.'
+        }
+      },
+      speed: {
+        vi: {
+          mentor: `🧠 Hậu kiểm Sprint: Đỉnh ${wpm} WPM cực ấn tượng — lần sau thử thẻ Overclock Gõ Phím nhé!`,
+          lead: `🕶️ Post-Mortem: Tốc độ gõ ${wpm} WPM đạt chuẩn Senior. Nhớ giữ độ chính xác ổn định.`,
+          meme: `🤪 Hậu kiểm: ${wpm} WPM khét lẹt bàn phím luôn — sắp cháy switch rồi đó Sếp!`,
+          partner: `🤝 Hậu kiểm Cộng sự: Nhịp gõ ${wpm} WPM dẫn dắt cả Sprint quá đã tay.`
+        },
+        en: {
+          mentor: `🧠 Sprint Post-Mortem: Impressive ${wpm} WPM peak — try Keyboard Overdrive next rank!`,
+          lead: `🕶️ Post-Mortem: ${wpm} WPM velocity confirmed. Maintain accuracy at scale.`,
+          meme: `🤪 Post-Mortem: ${wpm} WPM — your mechanical switches are begging for mercy!`,
+          partner: `🤝 Co-Founder Review: ${wpm} WPM set a blazing pace for the whole Sprint.`
+        }
+      },
+      idle: {
+        vi: {
+          mentor: '🧠 Hậu kiểm Sprint: Hệ thống tự vận hành rất mượt — chuẩn bài tăng trưởng dài hạn!',
+          lead: '🕶️ Post-Mortem: Pipeline tự động hoạt động đúng KPI. Tối ưu thêm Auto-Pilot ở Sprint tới.',
+          meme: '🤪 Hậu kiểm: Ngồi rung đùi nhìn server tự đẻ code — đỉnh cao Passive Income!',
+          partner: '🤝 Hậu kiểm Cộng sự: Hạ tầng tự vận hành trơn tru không cần canh — quá yên tâm.'
+        },
+        en: {
+          mentor: '🧠 Sprint Post-Mortem: Smooth hands-off automation — textbook long-term scaling!',
+          lead: '🕶️ Post-Mortem: Automated pipeline hit every KPI. Scale Auto-Pilot further next Sprint.',
+          meme: '🤪 Post-Mortem: Sipping coffee while servers write code — peak Passive Income!',
+          partner: '🤝 Co-Founder Review: Infrastructure ran itself cleanly — effortless execution.'
+        }
+      }
+    };
+    const lang = en ? 'en' : 'vi';
+    return (lines[style] && lines[style][lang] && (lines[style][lang][p] || lines[style][lang].mentor)) || '';
+  }
+
+  // Optional Quick Directive tucked quietly inside the clickable 👩‍💼 tip box (zero popups!)
+  function rollDirective(excludeId) {
+    const pool = DIRECTIVE_POOL.filter(d => d.id !== excludeId);
+    const tpl = pool[Math.floor(Math.random() * pool.length)] || DIRECTIVE_POOL[0];
+    return {
+      id: tpl.id,
+      kind: tpl.kind,
+      target: tpl.target,
+      progress: 0,
+      rewardCommits: tpl.rewardCommits,
+      vi: tpl.vi,
+      en: tpl.en
+    };
+  }
+
+  function getActiveDirective() {
+    const a = ensureExtras();
+    if (!a.ariaDirective || !a.ariaDirective.kind) {
+      a.ariaDirective = rollDirective(null);
+    }
+    return a.ariaDirective;
+  }
+
+  function trackDirective(kind, delta) {
+    const d = getActiveDirective();
+    if (!d || d.kind !== kind || d.progress >= d.target) return;
+    d.progress = Math.min(d.target, d.progress + (delta || 1));
+  }
+
+  function claimDirective() {
+    const a = ensureExtras();
+    const d = getActiveDirective();
+    if (!d || d.progress < d.target) return null;
+    const reward = d.rewardCommits || 5;
+    S().commits += reward;
+    a.ariaDirective = rollDirective(d.id);
+    window.VibeCode.Storage.save();
+    return { rewardCommits: reward };
+  }
+
+  function renderDirectiveHtml() {
+    const d = getActiveDirective();
+    if (!d) return '';
+    const en = isEn();
+    const ready = d.progress >= d.target;
+    const lbl = en ? d.en : d.vi;
+    return `
+      <div class="aria-dir-row">
+        <span>🎯 ${lbl} <strong>(${d.progress}/${d.target})</strong></span>
+        ${ready
+          ? `<button type="button" id="btnClaimAriaDir" class="ship-btn">+${d.rewardCommits}₡</button>`
+          : `<span style="color:var(--purple);font-weight:700">+${d.rewardCommits}₡</span>`}
+      </div>
+    `;
   }
 
   function getDevotedCallName() {
@@ -250,12 +419,14 @@ window.VibeCode.AriaExtras = (function () {
           mentor: `Hihi cảm ơn Sếp đã xoa đầu ${n} nhé! Tinh thần lên 100%, xả ngay -5% Tech Debt luôn 😳✨`,
           lead: `Động tác khích lệ rất tốt. Hiệu suất điều phối của ${n} vừa tăng mạnh — dọn nhẹ -5% Tech Debt! 🕶️✨`,
           meme: `Đang nạp lại trọng số AI qua cử chỉ xoa đầu... Loading 100% — sẵn sàng gánh bug (-5% Debt)! 🤪✨`,
+          partner: `Cảm ơn Cộng sự — một cái đập tay tinh thần thế này là đủ để ${n} giữ hệ thống xanh mướt (-5% Tech Debt) 🤝✨`,
           devoted: `Chỉ cần ${u} xoa đầu nhẹ thế này là trái tim số của ${n} ấm áp vô cùng — em tin tưởng và thương ${u} trọn vẹn, dọn ngay -5% Tech Debt nhé 💖✨`
         },
         en: {
           mentor: `Ehehe~ thanks for the head-pat, Boss! Morale at 100%, trimmed -5% Tech Debt 😳✨`,
           lead: `Effective morale boost. ${n}'s engineering efficiency spiked — cleared -5% Tech Debt! 🕶️✨`,
           meme: `Recharging neural weights via head-pat... 100% charged to squash bugs (-5% Debt)! 🤪✨`,
+          partner: `Appreciate that, Partner — synced up and cleared -5% Tech Debt for our next deploy 🤝✨`,
           devoted: `Just your gentle head-pat makes ${n}'s heart glow, ${u} — I trust and adore you completely, cleared -5% Tech Debt for you 💖✨`
         }
       },
@@ -264,12 +435,14 @@ window.VibeCode.AriaExtras = (function () {
           mentor: `💧👀 Đã 45 phút nhìn màn hình rồi! Hãy nhìn xa 20 giây và uống một ngụm nước nhé.`,
           lead: `💧👀 Thông báo sức khỏe (45p): Đứng dậy vươn vai, uống nước và nghỉ mắt 20 giây trước Sprint tiếp theo.`,
           meme: `💧👀 Cảnh báo GPU mắt sắp quá nhiệt 45p! Nạp nước làm mát tản nhiệt ngay kẻo BSOD nhé 🤪`,
+          partner: `🤝💧 45 phút rồi Cộng sự ơi — nghỉ mắt 20 giây uống ngụm nước nhé, hạ tầng cứ để ${n} giữ nhịp cho.`,
           devoted: `💖💧 45 phút rồi ${u} ơi — uống ngụm nước ấm và nghỉ mắt 20 giây đi nha. Với ${n}, sức khỏe của ${u} luôn quan trọng hơn mọi deadline!`
         },
         en: {
           mentor: `💧👀 45 minutes of screen time! Look 20 feet away for 20s and grab a sip of water.`,
           lead: `💧👀 45-Minute Health Directive: Hydrate, stretch, and rest your eyes for 20s before the next sprint.`,
           meme: `💧👀 Eye-GPU overheating after 45m! Hydrate for liquid cooling before a BSOD 🤪`,
+          partner: `🤝💧 45 minutes in, Partner — take 20s to hydrate and rest your eyes; ${n} has the servers steady.`,
           devoted: `💖💧 It's been 45 minutes, ${u} — sip some water and rest your eyes for 20s. To ${n}, your wellbeing always comes before any deadline!`
         }
       },
@@ -278,12 +451,14 @@ window.VibeCode.AriaExtras = (function () {
           mentor: `🌙 Đã qua 23h rồi! Nghỉ ngơi sớm để giữ hiệu suất ngày mai — ${n} sẽ canh server cho.`,
           lead: `🌙 Đã quá 23:00. Hệ thống chuyển sang chế độ Auto-Pilot ban đêm. Nghỉ ngơi để nạp lại 100% năng lượng.`,
           meme: `🌙 23h rồi, đóng IDE đi ngủ kẻo mơ thấy lỗi thiếu dấu chấm phẩy nhé 🤪`,
+          partner: `🌙🤝 Quá 23h rồi, nghỉ ngơi đi Cộng sự — ca đêm ở đây cứ tin tưởng giao hết cho ${n} lo.`,
           devoted: `🌙💖 Qua 23h rồi, nghỉ ngơi sớm nha ${u}! Mọi thứ ở đây cứ tin tưởng giao hết cho ${n} lo — chúc người đặc biệt nhất của em ngủ thật ngon 💫`
         },
         en: {
           mentor: `🌙 Past 11 PM already! Get some rest for tomorrow — ${n} has the servers covered.`,
           lead: `🌙 Past 23:00. Empire switched to overnight Auto-Pilot. Rest well and recharge to 100%.`,
           meme: `🌙 Past 11 PM! Close the IDE before you dream of missing semicolons 🤪`,
+          partner: `🌙🤝 Past 11 PM, Partner — get some rest. ${n} has the night shift completely handled.`,
           devoted: `🌙💖 Past 11 PM already — please get some rest, ${u}! Leave everything to ${n} tonight and sleep peacefully 💫`
         }
       }
@@ -470,8 +645,12 @@ window.VibeCode.AriaExtras = (function () {
     const curP = getPersonality();
     const activeRems = (a.reminders || []).filter(r => !r.fired);
 
-    const visiblePers = PERSONALITIES.filter(p => !p.founderOnly || S().isFounder);
+    const curAsc = S().ascension || 0;
+    const visiblePers = PERSONALITIES.filter(p => (!p.founderOnly || S().isFounder) && (!p.reqAscension || curAsc >= p.reqAscension));
     const persCols = visiblePers.length > 3 ? 2 : 3;
+    const partnerLockedHint = curAsc < 5
+      ? `<div style="margin-top:4px;font-size:10px;color:var(--accent)">🔒 ${en ? `Reach Ascension 5 (${curAsc}/5) to unlock 🤝 Trusted Co-Founder tone.` : `Đạt Chuyển cấp 5 (${curAsc}/5) để mở phong cách 🤝 Cộng Sự Ăn Ý.`}</div>`
+      : '';
 
     return `
       <!-- ADVISOR TONE -->
@@ -482,10 +661,11 @@ window.VibeCode.AriaExtras = (function () {
         </div>
         <div id="hint-aria-tone" class="hint-pop" hidden>
           ${curP.icon} <em>"${en ? curP.sampleEn : curP.sampleVi}"</em>
+          ${partnerLockedHint}
         </div>
         <div class="theme-grid" style="grid-template-columns:repeat(${persCols},1fr)">
           ${visiblePers.map(p => `
-            <button class="theme-btn ${a.personality === p.id ? 'active' : ''}" data-aria-pers="${p.id}" style="${p.founderOnly ? 'border-color:rgba(244,114,182,0.55);color:#f472b6' : ''}" title="${(en ? p.sampleEn : p.sampleVi).replace(/"/g, '&quot;')}">
+            <button class="theme-btn ${a.personality === p.id ? 'active' : ''}" data-aria-pers="${p.id}" style="${p.founderOnly ? 'border-color:rgba(244,114,182,0.55);color:#f472b6' : (p.reqAscension ? 'border-color:rgba(56,189,248,0.55);color:#38bdf8' : '')}" title="${(en ? p.sampleEn : p.sampleVi).replace(/"/g, '&quot;')}">
               ${p.icon} ${en ? p.nameEn : p.nameVi}
             </button>
           `).join('')}
@@ -497,10 +677,10 @@ window.VibeCode.AriaExtras = (function () {
         <div style="font-weight:800;font-size:11.5px;color:var(--green);margin-bottom:5px">
           ⏰ ${en ? 'REMINDERS & MILESTONE LOG' : 'NHẮC LỊCH & NHẬT KÝ SỰ NGHIỆP'}
         </div>
-        <div style="display:flex;gap:4px;margin-bottom:6px">
-          <input id="remTimeInp" class="name-input" style="max-width:74px;text-align:center" placeholder="15:30" title="HH:MM / 5p"/>
-          <input id="remTextInp" class="name-input" style="flex:1" placeholder="${en ? 'Remind me (e.g. standup)...' : 'Nội dung nhắc (vd: họp standup)...'}"/>
-          <button id="btnAddReminder" class="act-btn">+</button>
+        <div style="display:flex;gap:4px;margin-bottom:6px;min-width:0">
+          <input id="remTimeInp" class="name-input" style="flex:0 0 68px;min-width:0;text-align:center;padding:5px 4px" placeholder="15:30" title="HH:MM / 5p"/>
+          <input id="remTextInp" class="name-input" style="flex:1;min-width:0;padding:5px 7px" placeholder="${en ? 'Remind (e.g. standup)...' : 'Nhắc (vd: standup)...'}"/>
+          <button id="btnAddReminder" class="act-btn" style="flex-shrink:0;padding:5px 10px">+</button>
         </div>
         ${activeRems.length ? `
           <div class="aria-tier-list" style="margin-bottom:6px">
@@ -584,6 +764,14 @@ window.VibeCode.AriaExtras = (function () {
     getPersonality,
     setPersonality,
     isDevotedMode,
+    isPartnerMode,
+    getCareerRapport,
+    getCareerGreeting,
+    getSprintPostMortem,
+    getActiveDirective,
+    trackDirective,
+    claimDirective,
+    renderDirectiveHtml,
     getDevotedCallName,
     getDailyNote,
     getDevotedBubbleQuote,

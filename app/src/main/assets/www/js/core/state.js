@@ -9,6 +9,7 @@ window.VibeCode.State = (function () {
       lang: 'vi',
       theme: 'github-dark',
       soundOn: true,
+      keyProfile: 'tactile', // 'thocky' | 'tactile' | 'clicky'
       ambientMode: 'off', // 'off' | 'rain' | 'lofi' | 'both'
       deskCollapsed: false,
       codeLang: 'javascript',
@@ -19,8 +20,16 @@ window.VibeCode.State = (function () {
       bots: {
         aiLv: 0,
         aiColor: 'cyan',
+        aiName: 'AI Hover-Bot',
+        aiChip: 'saas',
         codeLv: 0,
-        codeAcc: 'none'
+        codeAcc: 'none',
+        codeName: 'Code Bot',
+        codeChip: 'turbo',
+        syncPct: 0,
+        overdriveTimer: 0,
+        aiMission: null,
+        codeMission: null
       },
 
       // Core currencies
@@ -120,6 +129,8 @@ window.VibeCode.State = (function () {
       tapLevels: {},
       autoLevels: {},
       techLevels: {},        // 13-node visual Tech Stack tree (kept across Merge PR)
+      techPresets: { afk: null, active: null },
+      langMastery: {},       // languageKey -> mastery level (0..5, +3% output each while active)
 
       // VibeSystems recursive T1-T4 (reset on Merge PR)
       vibeBought: {},        // tierId -> bought count (for cost scaling)
@@ -167,6 +178,7 @@ window.VibeCode.State = (function () {
         pomodoroDone: 0,
         focusMinutes: 0,
         cleanMerges: 0,
+        bestBugRush: 0,
         matchedLangs: {}
       },
 

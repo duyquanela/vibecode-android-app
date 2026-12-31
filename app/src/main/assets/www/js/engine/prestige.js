@@ -6,7 +6,7 @@ window.VibeCode.Prestige = (function () {
 
   function getRequiredLines() {
     const s = getState();
-    return Math.floor(25000 * Math.pow(7.5, s.sprint - 1));
+    return Math.floor(25000 * Math.pow(4.8, s.sprint - 1));
   }
 
   function getPendingCoins() {
@@ -88,12 +88,13 @@ window.VibeCode.Prestige = (function () {
       s.activeUsers = (s.activeUsers || 0) + (product.usersBase || 1000);
     }
 
-    // Reset codebase run (KEEP coins, techLevels, certificates, lessons, roadmap, story, streak, shippedProducts)
+    // Reset codebase run (KEEP coins, techLevels, Aria Auto-Pilot, certificates, lessons, roadmap, story, streak, shippedProducts)
     s.lines = 0;
     s.runLines = 0;
     s.techDebt = 0;
     s.cleanCodeTimer = 0;
     s.refactorCd = 0;
+    s.ascensionPerk = null;
     s.tapLevels = {};
     s.autoLevels = {};
     s.vibeBought = {};

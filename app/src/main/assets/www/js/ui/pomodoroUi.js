@@ -129,7 +129,7 @@ window.VibeCode.PomodoroUI = (function () {
     if (pauseBtn) pauseBtn.textContent = paused ? (en ? '▶ Resume' : '▶ Tiếp tục') : (en ? '⏸ Pause' : '⏸ Tạm dừng');
     if (lofiBtn) {
       const m = s.ambientMode || 'off';
-      lofiBtn.textContent = m === 'rain' ? '🌧️ Rain' : (m === 'lofi' ? '🎹 Lo-Fi' : (m === 'both' ? '🎧 Rain+LoFi' : '🔇 Ambient'));
+      lofiBtn.textContent = m === 'musicbox' ? '💖 Music Box' : (m === 'rain' ? '🌧️ Rain' : (m === 'lofi' ? '🎹 Lo-Fi' : (m === 'both' ? '🎧 Rain+LoFi' : '🔇 Ambient')));
     }
     const noteEl = document.getElementById('focusAriaNote');
     if (noteEl) {
@@ -161,14 +161,21 @@ window.VibeCode.PomodoroUI = (function () {
       ? `🍅 ${en ? 'FOCUS' : 'TẬP TRUNG'} ${formatMMSS(remainingSec)} • +25% Auto • Vault: ${BN().format(focusVaultLines)}${zenEnabled ? ' • 🧘 Zen' : ''}`
       : `☕ ${en ? 'BREAK' : 'NGHỈ NGƠI'} ${formatMMSS(remainingSec)} • ${en ? 'Minigames x1.5!' : 'Minigame thưởng x1.5!'}`;
 
-    bar.innerHTML = `
-      <span class="pomo-info">${label}</span>
-      <div class="pomo-ctrls">
-        <button type="button" class="pomo-btn" id="btnPomoFocusView" title="${en ? 'Second-Screen Focus View' : 'Chế độ Màn Hình Phụ'}">🖥️</button>
-        <button type="button" class="pomo-btn" id="btnPomoPause">${paused ? '▶' : '⏸'}</button>
-        <button type="button" class="pomo-btn stop" id="btnPomoStop">■</button>
-      </div>
-    `;
+    // Build controls ONCE and update in-place so Pomodoro buttons are never destroyed mid-tap!
+    if (!bar.querySelector('#btnPomoPause')) {
+      bar.innerHTML = `
+        <span class="pomo-info" id="pomoInfoTxt"></span>
+        <div class="pomo-ctrls">
+          <button type="button" class="pomo-btn" id="btnPomoFocusView" title="${en ? 'Second-Screen Focus View' : 'Chế độ Màn Hình Phụ'}">🖥️</button>
+          <button type="button" class="pomo-btn" id="btnPomoPause">⏸</button>
+          <button type="button" class="pomo-btn stop" id="btnPomoStop">■</button>
+        </div>
+      `;
+    }
+    const infoEl = bar.querySelector('#pomoInfoTxt');
+    const pauseEl = bar.querySelector('#btnPomoPause');
+    if (infoEl && infoEl.textContent !== label) infoEl.textContent = label;
+    if (pauseEl) pauseEl.textContent = paused ? '▶' : '⏸';
     updateTopButton();
     updateDocumentTitle();
     renderFocusView();
@@ -348,7 +355,7 @@ window.VibeCode.PomodoroUI = (function () {
       <div class="review-actions">
         ${phase !== 'idle'
           ? `<button id="btnPomoStopModal" class="btn-danger">${en ? 'Stop Current' : 'Dừng phiên hiện tại'}</button>`
-          : `<button id="btnPomoCloseModal" class="btn-sec">${en ? 'Close' : 'Đóng'}</button>`}
+          : `<button id="btnPomoStartCompanion" class="btn-sec" style="border-color:var(--accent);color:var(--accent)">🖥️ ${en ? 'Focus View' : 'Màn Hình Phụ'}</button>`}
         <button id="btnPomoStart" class="merge-btn">🍅 ${en ? 'Start Focus' : 'Bắt Đầu Focus'}</button>
       </div>
     `;
@@ -362,8 +369,15 @@ window.VibeCode.PomodoroUI = (function () {
       });
     });
 
-    const closeBtn = document.getElementById('btnPomoCloseModal');
-    if (closeBtn) closeBtn.addEventListener('click', () => Views().closeModal());
+    const companionBtn = document.getElementById('btnPomoStartCompanion');
+    if (companionBtn) {
+      companionBtn.addEventListener('click', () => {
+        autoLofi = !!document.getElementById('chkPomoLofi').checked;
+        zenEnabled = !!document.getElementById('chkPomoZen').checked;
+        autoFocusView = true;
+        startFocus(selectedId);
+      });
+    }
 
     const stopBtn = document.getElementById('btnPomoStopModal');
     if (stopBtn) stopBtn.addEventListener('click', () => { Views().closeModal(); stopEarly(); });

@@ -179,8 +179,8 @@ window.VibeCode.LearnView = (function () {
             ◈ SYSTEM KERNEL — TECH STACK
             <button type="button" class="hint-dot-btn" data-hint-toggle="hint-tech-tree" title="${en ? 'How Tech Stack works' : 'Gợi ý Tech Stack'}">?</button>
           </span>
-          <span style="display:inline-flex;align-items:center;gap:6px">
-            🪙 ${s.coins}
+          <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0">
+            <span style="white-space:nowrap">🪙 ${s.coins}</span>
             <button id="btnRespecTree" class="btn-sec" style="white-space:nowrap;padding:3px 7px;font-size:10px" ${spentCoins > 0 ? '' : 'disabled'}>
               🔄 ${en ? 'Respec' : 'Tẩy'} (${freeRespec ? (en ? 'Free' : '0₡') : '15₡'})
             </button>
@@ -191,6 +191,30 @@ window.VibeCode.LearnView = (function () {
             ? 'Tap nodes to upgrade permanently with Tech Coins (🪙). Kept across Merge PR! Free Respec once per Sprint.'
             : 'Chạm từng nút để nâng cấp vĩnh viễn bằng Tech Coins (🪙). Giữ nguyên sau Merge PR! Miễn phí tẩy điểm 1 lần/Sprint.'}
         </div>
+        ${(() => {
+          const presets = (s.techPresets && typeof s.techPresets === 'object') ? s.techPresets : {};
+          const slots = [
+            { id: 'afk', icon: '🌙', label: en ? 'AFK Build' : 'Build AFK' },
+            { id: 'active', icon: '⚡', label: en ? 'Active Build' : 'Build Cày' }
+          ];
+          return `
+            <div class="preset-bar">
+              ${slots.map(sl => {
+                const snap = presets[sl.id];
+                const cnt = snap ? Object.values(snap).reduce((a, b) => a + b, 0) : 0;
+                return `
+                  <div class="preset-slot">
+                    <span class="preset-lbl">${sl.icon} ${sl.label}${cnt > 0 ? ` <small>(${cnt}lv)</small>` : ''}</span>
+                    <div style="display:flex;gap:3px">
+                      <button type="button" class="mini-btn" data-save-preset="${sl.id}" ${spentCoins > 0 ? '' : 'disabled'} title="${en ? 'Save current build' : 'Lưu build hiện tại'}">💾</button>
+                      <button type="button" class="mini-btn" data-load-preset="${sl.id}" ${cnt > 0 ? '' : 'disabled'} title="${en ? 'Load preset (auto-respecs)' : 'Nạp build (tự tẩy điểm)'}">▶</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        })()}
         <div class="skill-tree-stage">
           <svg class="tree-svg" viewBox="0 0 300 412" preserveAspectRatio="none">${linesSvg}</svg>
           ${nodes.map(n => {
@@ -425,6 +449,32 @@ window.VibeCode.LearnView = (function () {
 
       if (e.target.closest('#btnRespecTree')) {
         openRespecModal();
+        return;
+      }
+
+      const saveP = e.target.closest('[data-save-preset]');
+      if (saveP) {
+        const en = S().lang === 'en';
+        const res = Eco().saveTechPreset(saveP.dataset.savePreset);
+        if (res.ok) {
+          if (window.VibeCode.Audio) window.VibeCode.Audio.buy();
+          Views().showToast(en ? `💾 Saved Tech Stack preset (${res.nodes} nodes)!` : `💾 Đã lưu bộ build (${res.nodes} nút)!`);
+          render();
+        }
+        return;
+      }
+
+      const loadP = e.target.closest('[data-load-preset]');
+      if (loadP) {
+        const en = S().lang === 'en';
+        const res = Eco().applyTechPreset(loadP.dataset.loadPreset);
+        if (res.ok) {
+          if (window.VibeCode.Audio) window.VibeCode.Audio.mergeFanfare();
+          Views().showToast(en ? `⚡ Loaded preset (${res.boughtLevels} levels applied)!` : `⚡ Đã nạp bộ build (${res.boughtLevels} cấp)!`);
+          Views().renderAll();
+        } else if (res.reason === 'commits') {
+          Views().showToast(en ? 'Need 15₡ Commits to Respec & switch preset!' : 'Cần 15₡ Commits để tẩy & đổi bộ build!');
+        }
         return;
       }
 
